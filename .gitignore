@@ -1,0 +1,35 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Results / artifacts
+results/
+experiments/results/
+experiments/preds/
+experiments/figures/
+*.rttm
+*.json
+
+# Audio (NO versionar)
+audio/
+experiments/audio/
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

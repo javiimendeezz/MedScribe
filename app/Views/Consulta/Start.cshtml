@@ -1,0 +1,359 @@
+﻿@{
+    ViewBag.Title = "Iniciar consulta";
+}
+
+<h2>Consulta</h2>
+
+<div>
+    <label>Pseudónimo del médico</label><br />
+    <input type="text" id="MedicoPseudo" required />
+</div>
+
+<br />
+
+<div>
+    <label>Pseudónimo del paciente</label><br />
+    <input type="text" id="PacientePseudo" required />
+</div>
+
+<br />
+
+<button id="btnStart" class="btn btn-primary">Iniciar consulta</button>
+<button id="btnStop" class="btn btn-danger" style="display:none;">Finalizar consulta</button>
+
+<p id="status" style="margin-top:12px; font-weight:bold;"></p>
+<div style="margin-top:10px;">
+    <b>Micrófono</b>
+    <div id="vuWrap" style="width:260px;height:18px;border:1px solid #999;border-radius:10px;overflow:hidden;">
+        <div id="vuBar" style="height:100%;width:0%;"></div>
+    </div>
+    <small id="vuText">Esperando...</small>
+</div>
+
+<button id="btnContinue" class="btn btn-success" style="display:none;">Subir y continuar</button>
+
+<script>
+    const DEBUG_AUDIO = true;
+
+    let audioCtx = null;
+    let sourceNode = null;
+    let processorNode = null;
+    let recording = false;
+    let recordedBuffers = [];
+    let sampleRate = 44100;
+    let stream = null;
+    let consultaId = null;
+    let meterTimer = null;
+    let lastBlob = null;
+
+    function setStatus(msg) {
+        document.getElementById("status").innerText = msg;
+    }
+
+    async function createConsultaOnServer(medico, paciente) {
+        const form = new URLSearchParams();
+        form.append("MedicoPseudo", medico);
+        form.append("PacientePseudo", paciente);
+
+        const res = await fetch("/Consulta/CreateConsulta", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: form.toString()
+        });
+
+        if (!res.ok) throw new Error(await res.text());
+        const json = await res.json();
+        return json.consultaId;
+    }
+
+    async function startWavRecording(stream) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+
+        if (audioCtx.state === "suspended") {
+            await audioCtx.resume();
+        }
+
+        sampleRate = audioCtx.sampleRate;
+
+        sourceNode = audioCtx.createMediaStreamSource(stream);
+        processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+
+        recordedBuffers = [];
+        recording = true;
+
+        processorNode.onaudioprocess = (e) => {
+            if (!recording) return;
+
+            const input = e.inputBuffer.getChannelData(0);
+            const boosted = new Float32Array(input.length);
+
+            const GAIN = 8;
+            for (let i = 0; i < input.length; i++) {
+                let v = input[i] * GAIN;
+                if (v > 1) v = 1;
+                if (v < -1) v = -1;
+                boosted[i] = v;
+            }
+
+            recordedBuffers.push(boosted);
+        };
+
+        // Conectar para que procese, pero SIN sonar
+        const silentGain = audioCtx.createGain();
+        silentGain.gain.value = 0;
+
+        sourceNode.connect(processorNode);
+        processorNode.connect(silentGain);
+        silentGain.connect(audioCtx.destination);
+    }
+
+
+    function stopWavRecording() {
+        recording = false;
+
+        // ✅ Capturamos info ANTES de desconectar/cerrar
+        const buffersCount = recordedBuffers.length;
+        const firstLen = buffersCount > 0 ? recordedBuffers[0].length : 0;
+        const first10 = buffersCount > 0 ? Array.from(recordedBuffers[0].slice(0, 10)) : [];
+
+        if (processorNode) processorNode.disconnect();
+        if (sourceNode) sourceNode.disconnect();
+
+        if (audioCtx) {
+            audioCtx.close();
+            audioCtx = null;
+        }
+
+        const blob = exportWav(recordedBuffers, sampleRate);
+
+        // ⚠️ OJO: NO borres recordedBuffers aquí todavía si quieres inspeccionar después
+        // recordedBuffers = [];
+
+        return { blob, buffersCount, firstLen, first10 };
+    }
+
+
+    function exportWav(buffers, sampleRate) {
+        let length = 0;
+        for (const b of buffers) length += b.length;
+
+        const pcm = new Float32Array(length);
+        let offset = 0;
+        for (const b of buffers) {
+            pcm.set(b, offset);
+            offset += b.length;
+        }
+
+        const buffer = new ArrayBuffer(44 + pcm.length * 2);
+        const view = new DataView(buffer);
+
+        function writeString(v, o, s) {
+            for (let i = 0; i < s.length; i++)
+                v.setUint8(o + i, s.charCodeAt(i));
+        }
+
+        let pos = 0;
+        writeString(view, pos, "RIFF"); pos += 4;
+        view.setUint32(pos, 36 + pcm.length * 2, true); pos += 4;
+        writeString(view, pos, "WAVE"); pos += 4;
+        writeString(view, pos, "fmt "); pos += 4;
+        view.setUint32(pos, 16, true); pos += 4;
+        view.setUint16(pos, 1, true); pos += 2;
+        view.setUint16(pos, 1, true); pos += 2;
+        view.setUint32(pos, sampleRate, true); pos += 4;
+        view.setUint32(pos, sampleRate * 2, true); pos += 4;
+        view.setUint16(pos, 2, true); pos += 2;
+        view.setUint16(pos, 16, true); pos += 2;
+        writeString(view, pos, "data"); pos += 4;
+        view.setUint32(pos, pcm.length * 2, true); pos += 4;
+
+        for (let i = 0; i < pcm.length; i++, pos += 2) {
+            let s = Math.max(-1, Math.min(1, pcm[i]));
+            view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        }
+
+        return new Blob([view], { type: "audio/wav" });
+    }
+
+
+    async function uploadAudio(blob) {
+        const fd = new FormData();
+        fd.append("consultaId", consultaId);
+        fd.append("audio", blob, "consulta.wav");
+
+        const res = await fetch("/Consulta/UploadConsultaAudio", { method: "POST", body: fd });
+        if (!res.ok) throw new Error(await res.text());
+        return await res.json();
+    }
+    document.getElementById("btnStart").addEventListener("click", async () => {
+        console.log("BTN START CLICK");
+
+        try {
+            const medicoEl = document.getElementById("MedicoPseudo");
+            const pacienteEl = document.getElementById("PacientePseudo");
+            const btnStart = document.getElementById("btnStart");
+            const btnStop = document.getElementById("btnStop");
+
+            const medico = medicoEl.value.trim();
+            const paciente = pacienteEl.value.trim();
+
+            if (!medico || !paciente) {
+                alert("Debes rellenar ambos pseudónimos.");
+                return;
+            }
+
+            if (!confirm("A partir de este momento se grabará la consulta. ¿Aceptas?")) return;
+
+            setStatus("Solicitando acceso al micrófono...");
+
+            stream = await navigator.mediaDevices.getUserMedia({
+                audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+            });
+
+            // ====== ANALYZER + RMS + VU BAR ======
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            const audioCtxMeter = new AudioContext();
+
+            // Asegura que el contexto no esté suspendido
+            if (audioCtxMeter.state === "suspended") {
+                await audioCtxMeter.resume();
+            }
+
+            const sourceMeter = audioCtxMeter.createMediaStreamSource(stream);
+            const analyser = audioCtxMeter.createAnalyser();
+            analyser.fftSize = 2048;
+            sourceMeter.connect(analyser);
+
+            const data = new Uint8Array(analyser.fftSize);
+
+            // Función RMS (nivel de señal)
+            function rms() {
+                analyser.getByteTimeDomainData(data);
+                let sum = 0;
+                for (let i = 0; i < data.length; i++) {
+                    const v = (data[i] - 128) / 128;
+                    sum += v * v;
+                }
+                return Math.sqrt(sum / data.length);
+            }
+
+            // Barra VU (visual)
+            const bar = document.getElementById("vuBar");
+            const txt = document.getElementById("vuText");
+
+            if (meterTimer) clearInterval(meterTimer);
+
+            meterTimer = setInterval(() => {
+                const level = rms(); // típicamente 0.00..0.15
+                const pct = Math.max(0, Math.min(100, (level / 0.025) * 100)); // 0.02 => 100%
+
+                bar.style.width = pct + "%";
+
+                if (pct < 8) {
+                    bar.style.background = "crimson";
+                    txt.textContent = "Señal muy baja (revisa micro)";
+                } else if (pct < 25) {
+                    bar.style.background = "orange";
+                    txt.textContent = "Señal baja";
+                } else {
+                    bar.style.background = "limegreen";
+                    txt.textContent = "Grabando OK";
+                }
+            }, 200);
+            // =====================================
+
+
+
+            setStatus("Creando consulta...");
+            consultaId = await createConsultaOnServer(medico, paciente);
+
+            setStatus("Iniciando grabación WAV...");
+            await startWavRecording(stream);
+
+            btnStart.style.display = "none";
+            btnStop.style.display = "inline-block";
+
+            document.getElementById("btnContinue").style.display = "none";
+
+            medicoEl.disabled = true;
+            pacienteEl.disabled = true;
+
+            setStatus("🔴 Grabando (WAV)...");
+        }
+        catch (err) {
+            console.error(err);
+            alert("Error en START: " + err.message);
+            setStatus("Error al iniciar.");
+
+            if (stream) {
+                stream.getTracks().forEach(t => t.stop());
+                stream = null;
+            }
+        }
+    });
+
+
+
+
+    document.getElementById("btnContinue").addEventListener("click", async () => {
+        console.log("BTN CONTINUE CLICK");
+
+        try {
+            if (!lastBlob) {
+                alert("No hay audio para subir.");
+                return;
+            }
+            if (!consultaId) {
+                alert("No hay consultaId.");
+                return;
+            }
+
+            setStatus("Subiendo audio...");
+            const resp = await uploadAudio(lastBlob);
+
+            setStatus("OK. Abriendo post-consulta...");
+            window.location.href = resp.redirectUrl;
+
+        } catch (err) {
+            console.error(err);
+            alert("Error al subir: " + err.message);
+            setStatus("Error al subir audio.");
+        } finally {
+            // Liberar micro
+            if (stream) {
+                stream.getTracks().forEach(t => t.stop());
+                stream = null;
+            }
+
+            // UI reset parcial (por si vuelves atrás)
+            document.getElementById("btnStart").style.display = "inline-block";
+            document.getElementById("btnStop").style.display = "none";
+            document.getElementById("btnContinue").style.display = "none";
+
+            document.getElementById("MedicoPseudo").disabled = false;
+            document.getElementById("PacientePseudo").disabled = false;
+        }
+    });
+
+
+    document.getElementById("btnStop").addEventListener("click", () => {
+        if (!confirm("¿Finalizar la grabación?")) return;
+
+        setStatus("Finalizando grabación...");
+
+        if (meterTimer) clearInterval(meterTimer);
+
+        const result = stopWavRecording();
+        lastBlob = result.blob;
+
+        setStatus("Audio listo. Pulsa 'Subir y continuar'.");
+        document.getElementById("btnContinue").style.display = "inline-block";
+        document.getElementById("btnStop").style.display = "none";
+    });
+
+
+
+
+</script>
+

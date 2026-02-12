@@ -9,7 +9,6 @@ experiments/results/
 experiments/preds/
 experiments/figures/
 *.rttm
-*.json
 
 # Audio (NO versionar)
 audio/
@@ -21,8 +20,9 @@ experiments/audio/
 *.ogg
 
 # .NET / Visual Studio
-bin/
-obj/
+**/bin/
+**/obj/
+.vscode/
 .vs/
 *.user
 *.suo

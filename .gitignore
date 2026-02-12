@@ -22,6 +22,7 @@ experiments/audio/
 # .NET / Visual Studio
 **/bin/
 **/obj/
+**/packages/
 .vscode/
 .vs/
 *.user

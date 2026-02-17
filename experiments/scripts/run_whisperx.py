@@ -6,6 +6,7 @@ import os
 import platform
 import torch
 import whisperx
+import sys
 
 def main():
     parser = argparse.ArgumentParser()
@@ -21,7 +22,7 @@ def main():
     os.makedirs(args.output_dir, exist_ok=True)
 
     cmd = [
-        "python", "-m", "whisperx",
+        sys.executable, "-m", "whisperx",
         args.audio,
         "--model", args.model,
         "--language", args.language,

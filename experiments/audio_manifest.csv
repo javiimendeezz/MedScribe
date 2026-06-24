@@ -1,0 +1,14 @@
+id,filename,experimento,dispositivo,tiene_ground_truth,es_original,audio_origen,notas
+GT01,consulta1.wav,ground_truth,telefono_movil,si,si,,Audio transcrito manualmente
+MIC_A,Prueba 3.mp3,posicion_microfono,microfono_cableado,no,si,,Posición A del micrófono cableado
+MIC_B,Prueba 4.mp3,posicion_microfono,microfono_cableado,no,si,,Posición B del micrófono cableado
+BT01,consulta_audio-NuevoDispositivo.mp3,cable_vs_bluetooth,microfono_bluetooth,no,si,,Prueba Bluetooth frente al mejor micrófono cableado
+BT02,AN0281893721.mp3,prueba_real,microfono_bluetooth,no,si,,
+BT03,AN0325191083.mp3,prueba_real,microfono_bluetooth,no,no,AN0391175537.mp3,Fragmento de BT07
+BT04,AN0336718424.mp3,prueba_real,microfono_bluetooth,no,no,AN1795391703.mp3,Fragmento de BT09
+BT05,AN0351805156.mp3,prueba_real,microfono_bluetooth,no,si,,
+BT06,AN0358946376.mp3,prueba_real,microfono_bluetooth,no,no,AN1795391703.mp3,Fragmento de BT09
+BT07,AN0391175537.mp3,prueba_real,microfono_bluetooth,no,si,,
+BT08,AN0393334900.mp3,prueba_real,microfono_bluetooth,no,no,AN1795391703.mp3,Fragmento de BT09
+BT09,AN1795391703.mp3,prueba_real,microfono_bluetooth,no,si,,
+BT10,AN1919544831.mp3,prueba_real,microfono_bluetooth,no,no,AN0391175537.mp3,Fragmento de BT07

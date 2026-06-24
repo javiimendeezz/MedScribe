@@ -8,6 +8,19 @@ import torch
 import whisperx
 import sys
 
+def safe_platform():
+    # platform.platform() puede petar en Windows por WMI
+    try:
+        return platform.platform()
+    except Exception as e:
+        return f"{platform.system()} {platform.release()} ({type(e).__name__})"
+
+def safe_processor():
+    try:
+        return platform.processor() or os.environ.get("PROCESSOR_IDENTIFIER", "")
+    except Exception:
+        return os.environ.get("PROCESSOR_IDENTIFIER", "")
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--audio", required=True)
@@ -55,7 +68,11 @@ def main():
             "whisperx_version": getattr(whisperx, "__version__", "unknown"),
             "torch_version": torch.__version__,
             "python_version": platform.python_version(),
-            "platform": platform.platform()
+	    "system": platform.system(),
+	    "release": platform.release(),
+	    "machine": platform.machine(),
+            "processor": safe_processor(),
+            "platform": safe_platform()
         },
         "segments": data.get("segments", data)
     }

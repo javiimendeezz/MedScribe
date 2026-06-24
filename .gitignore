@@ -8,6 +8,7 @@ results/
 experiments/results/
 experiments/runs/
 experiments/figures/
+experiments/tools/
 *.rttm
 
 # Audio (NO versionar)

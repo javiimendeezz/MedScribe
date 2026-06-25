@@ -22,7 +22,7 @@ experiments/
 
 ---
 
-# Preparación del entorno
+## Preparación del entorno
 
 Crear un entorno virtual:
 
@@ -44,7 +44,7 @@ pip install -r requirements.txt
 
 ---
 
-# Normalización del audio
+## Normalización del audio
 
 Todos los experimentos utilizan audio WAV PCM de 16 kHz y un único canal.
 
@@ -56,7 +56,12 @@ ffmpeg -y \
 -c:a pcm_s16le \
 audio/normalized/consulta1_16k_mono.wav
 ```
+## Dependencias
 
+El proyecto incluye dos ficheros de dependencias:
+
+- **requirements.txt**: contiene únicamente las dependencias directas necesarias para ejecutar los experimentos.
+- **requirements-lock.txt**: contiene la lista completa de paquetes y versiones del entorno utilizado durante el desarrollo, generada mediante `pip freeze`, con fines de reproducibilidad.
 ---
 
 # Modelos evaluados

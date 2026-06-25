@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 from collections import defaultdict, Counter
+import matplotlib.pyplot as plt
 
 import pandas as pd
 
@@ -62,6 +63,7 @@ def load_whisperx_diarization(path: Path):
     return segments
 
 VALID_CLASSES = {"MEDICO", "PACIENTE", "DESCONOCIDO"}
+FIGURES_DIR = Path("figures")
 
 
 def normalize_gt_speaker(speaker: str) -> str:
@@ -247,13 +249,13 @@ def write_latex_summary(summary, gt_speakers, pred_speakers, out_path):
     out_path.write_text(latex, encoding="utf-8")
 
 def run_evaluation_for_collar(gt_segments_raw, pred_segments, collar, resolution):
-    gt_samples = apply_collar_to_gt(gt_segments_raw, collar)
+    gt_segments = apply_collar_to_gt(gt_segments_raw, collar)
 
-    mapping, overlap_table = build_speaker_mapping(gt_segments, pred_segments)
+    mapping, _ = build_speaker_mapping(gt_segments, pred_segments)
 
     details = build_temporal_samples(
-        gt_samples_raw=gt_samples_raw,
-        pred_samples=pred_samples,
+        gt_samples_raw=gt_segments_raw,
+        pred_samples=pred_segments,
         mapping=mapping,
         collar=collar,
         resolution=resolution,
@@ -358,6 +360,111 @@ def evaluate_temporal_samples(samples, resolution):
         "resolution_seconds": resolution,
     }
 
+def ensure_figures_dir():
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def save_figure(name: str):
+    plt.savefig(FIGURES_DIR / f"{name}.png", dpi=300)
+    plt.savefig(FIGURES_DIR / f"{name}.pdf")
+    plt.close()
+
+
+def plot_collar_accuracy(sensitivity_df: pd.DataFrame):
+    ensure_figures_dir()
+
+    coverage = 1 - sensitivity_df["missed_rate"]
+
+    plt.figure(figsize=(8, 5))
+    plt.plot(
+        sensitivity_df["collar"],
+        sensitivity_df["temporal_accuracy"],
+        marker="o",
+        label="Accuracy temporal",
+    )
+    plt.plot(
+        sensitivity_df["collar"],
+        sensitivity_df["confusion_rate"],
+        marker="o",
+        label="Confusión",
+    )
+    plt.plot(
+        sensitivity_df["collar"],
+        coverage,
+        marker="o",
+        label="Cobertura",
+    )
+
+    plt.xlabel("Collar temporal (s)")
+    plt.ylabel("Proporción")
+    plt.title("Sensibilidad de la evaluación al collar temporal")
+    plt.ylim(0, 1)
+    plt.grid(alpha=0.3)
+    plt.legend()
+    plt.tight_layout()
+    save_figure("diarization_collar_accuracy")
+
+
+def plot_collar_class_accuracy(sensitivity_df: pd.DataFrame):
+    ensure_figures_dir()
+
+    plt.figure(figsize=(8, 5))
+    plt.plot(
+        sensitivity_df["collar"],
+        sensitivity_df["medico_accuracy"],
+        marker="o",
+        label="Médico",
+    )
+    plt.plot(
+        sensitivity_df["collar"],
+        sensitivity_df["paciente_accuracy"],
+        marker="o",
+        label="Paciente",
+    )
+    plt.plot(
+        sensitivity_df["collar"],
+        sensitivity_df["desconocido_accuracy"],
+        marker="o",
+        label="Desconocido",
+    )
+
+    plt.xlabel("Collar temporal (s)")
+    plt.ylabel("Accuracy por clase")
+    plt.title("Accuracy por clase según el collar temporal")
+    plt.ylim(0, 1)
+    plt.grid(alpha=0.3)
+    plt.legend()
+    plt.tight_layout()
+    save_figure("diarization_collar_classes")
+
+
+def plot_confusion_matrix(conf_matrix: dict):
+    ensure_figures_dir()
+
+    labels = ["MEDICO", "PACIENTE", "DESCONOCIDO"]
+    matrix = [
+        [conf_matrix[gt][pred] for pred in labels]
+        for gt in labels
+    ]
+
+    plt.figure(figsize=(6, 5))
+    image = plt.imshow(matrix, cmap="Blues")
+    plt.colorbar(image, label="Número de muestras")
+
+    plt.xticks(range(len(labels)), labels, rotation=45, ha="right")
+    plt.yticks(range(len(labels)), labels)
+
+    plt.xlabel("Predicción mapeada")
+    plt.ylabel("Ground truth")
+    plt.title("Matriz de confusión temporal")
+
+    for i, row in enumerate(matrix):
+        for j, value in enumerate(row):
+            plt.text(j, i, str(value), ha="center", va="center")
+
+    plt.tight_layout()
+    save_figure("diarization_confusion_matrix")
+
 
 def main():
     parser = argparse.ArgumentParser(description="Evaluación inicial de diarización frente a ground truth.")
@@ -388,8 +495,8 @@ def main():
 
     sensitivity_rows = [
         run_evaluation_for_collar(
-            gt_samples_raw=gt_samples_raw,
-            pred_samples=pred_samples,
+            gt_segments_raw=gt_samples_raw,
+            pred_segments=pred_samples,
             collar=c,
             resolution=args.resolution,
         )
@@ -452,6 +559,9 @@ def main():
     )
     metrics_by_class = class_metrics(details)
     conf_matrix = confusion_matrix(details)
+    plot_collar_accuracy(sensitivity_df)
+    plot_collar_class_accuracy(sensitivity_df)
+    plot_confusion_matrix(conf_matrix)
 
     gt_speakers = len(set(seg["speaker"] for seg in gt_samples_raw))
     pred_speakers = len(set(seg["speaker"] for seg in pred_samples))
@@ -492,11 +602,13 @@ def main():
     print(f"GT: {gt_path}")
     print(f"Predicción: {pred_path}")
     print(f"Collar: {args.collar} s")
+    print(f"Resolución temporal: {args.resolution} s")
     print()
     print(f"Locutores GT: {gt_speakers}")
     print(f"Locutores predichos: {pred_speakers}")
     print(f"Segmentos GT: {len(gt_samples_raw)}")
     print(f"Segmentos predichos: {len(pred_samples)}")
+    print(f"Muestras temporales evaluadas: {summary['evaluated_samples']}")
     print()
     print("Mapeo automático:")
     for pred, gt in mapping.items():
@@ -506,17 +618,30 @@ def main():
     print(f"Confusión: {summary['confusion_rate']:.3f}")
     print(f"No detectado: {summary['missed_rate']:.3f}")
     print()
+
     print("\nMétricas por clase:")
     for cls, values in metrics_by_class.items():
         acc = values["accuracy"]
         acc_txt = "NA" if acc is None else f"{acc:.3f}"
-        print(f"  {cls:<12} muestras={values['samples']:3d} correctos={values['correct']:3d} accuracy={acc_txt}")
+        print(
+         f"  {cls:<12} "
+         f"muestras={values['samples']:5d} "
+         f"correctas={values['correct']:5d} "
+         f"accuracy={acc_txt}"
+        )
 
     print("\nMatriz de confusión:")
     for gt, row in conf_matrix.items():
         print(f"  {gt}: {row}")
+
     print()
     print("Archivos generados:")
+    print(f"- {FIGURES_DIR / 'diarization_collar_accuracy.png'}")
+    print(f"- {FIGURES_DIR / 'diarization_collar_accuracy.pdf'}")
+    print(f"- {FIGURES_DIR / 'diarization_collar_classes.png'}")
+    print(f"- {FIGURES_DIR / 'diarization_collar_classes.pdf'}")
+    print(f"- {FIGURES_DIR / 'diarization_confusion_matrix.png'}")
+    print(f"- {FIGURES_DIR / 'diarization_confusion_matrix.pdf'}")
     print(f"- {out_dir / 'diarization_summary.csv'}")
     print(f"- {out_dir / 'diarization_summary.json'}")
     print(f"- {out_dir / 'diarization_details.csv'}")

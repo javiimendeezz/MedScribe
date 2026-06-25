@@ -1,0 +1,408 @@
+import argparse
+import json
+import re
+from pathlib import Path
+from collections import defaultdict, Counter
+
+import pandas as pd
+
+
+def parse_gt_line(line: str):
+    line = line.strip()
+    if not line or "|" not in line:
+        return None
+
+    left, text = line.split("|", 1)
+    parts = left.strip().split()
+
+    if len(parts) < 3:
+        return None
+
+    start = float(parts[0])
+    end = float(parts[1])
+    speaker = normalize_gt_speaker(" ".join(parts[2:]).strip())
+
+    return {
+        "start": start,
+        "end": end,
+        "speaker": speaker,
+        "text": text.strip(),
+    }
+
+
+def load_ground_truth(path: Path):
+    segments = []
+
+    with path.open("r", encoding="utf-8") as f:
+        for line in f:
+            parsed = parse_gt_line(line)
+            if parsed:
+                segments.append(parsed)
+
+    return segments
+
+
+def load_whisperx_diarization(path: Path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    segments = []
+
+    for seg in data.get("segments", []):
+        speaker = seg.get("speaker")
+
+        if speaker is None:
+            continue
+
+        segments.append({
+            "start": float(seg["start"]),
+            "end": float(seg["end"]),
+            "speaker": speaker,
+            "text": seg.get("text", "").strip(),
+        })
+
+    return segments
+
+VALID_CLASSES = {"MEDICO", "PACIENTE", "DESCONOCIDO"}
+
+
+def normalize_gt_speaker(speaker: str) -> str:
+    speaker = speaker.strip().upper()
+
+    if speaker == "MEDICO":
+        return "MEDICO"
+
+    if speaker == "PACIENTE":
+        return "PACIENTE"
+
+    return "DESCONOCIDO"
+
+
+def overlap(a_start, a_end, b_start, b_end):
+    return max(0.0, min(a_end, b_end) - max(a_start, b_start))
+
+
+def apply_collar_to_gt(gt_segments, collar):
+    cleaned = []
+
+    for seg in gt_segments:
+        start = seg["start"] + collar
+        end = seg["end"] - collar
+
+        if end <= start:
+            continue
+
+        cleaned.append({
+            **seg,
+            "start": start,
+            "end": end,
+        })
+
+    return cleaned
+
+
+def build_speaker_mapping(gt_segments, pred_segments):
+    overlap_table = defaultdict(lambda: defaultdict(float))
+
+    for gt in gt_segments:
+        for pred in pred_segments:
+            ov = overlap(gt["start"], gt["end"], pred["start"], pred["end"])
+            if ov > 0:
+                overlap_table[pred["speaker"]][gt["speaker"]] += ov
+
+    mapping = {}
+
+    for pred_speaker, gt_scores in overlap_table.items():
+        best_gt = max(gt_scores.items(), key=lambda x: x[1])[0]
+        mapping[pred_speaker] = best_gt
+
+    return mapping, overlap_table
+
+
+def evaluate(gt_segments, pred_segments, mapping):
+    total_time = 0.0
+    correct_time = 0.0
+    confused_time = 0.0
+    missed_time = 0.0
+
+    details = []
+
+    for gt in gt_segments:
+        gt_duration = gt["end"] - gt["start"]
+        total_time += gt_duration
+
+        best_overlap = 0.0
+        best_pred_speaker = None
+        best_mapped_speaker = None
+
+        for pred in pred_segments:
+            ov = overlap(gt["start"], gt["end"], pred["start"], pred["end"])
+
+            if ov > best_overlap:
+                best_overlap = ov
+                best_pred_speaker = pred["speaker"]
+                best_mapped_speaker = mapping.get(pred["speaker"], pred["speaker"])
+
+        if best_overlap == 0:
+            missed_time += gt_duration
+            status = "no_detectado"
+        elif best_mapped_speaker == gt["speaker"]:
+            correct_time += best_overlap
+            missed_time += max(0.0, gt_duration - best_overlap)
+            status = "correcto"
+        else:
+            confused_time += best_overlap
+            missed_time += max(0.0, gt_duration - best_overlap)
+            status = "confusion"
+
+        details.append({
+            "gt_start": gt["start"],
+            "gt_end": gt["end"],
+            "gt_speaker": gt["speaker"],
+            "pred_speaker": best_pred_speaker,
+            "mapped_speaker": best_mapped_speaker,
+            "overlap_seconds": best_overlap,
+            "status": status,
+            "text": gt["text"],
+        })
+
+    accuracy = correct_time / total_time if total_time > 0 else 0.0
+    confusion_rate = confused_time / total_time if total_time > 0 else 0.0
+    missed_rate = missed_time / total_time if total_time > 0 else 0.0
+
+    summary = {
+        "total_time_evaluated": total_time,
+        "correct_time": correct_time,
+        "confused_time": confused_time,
+        "missed_time": missed_time,
+        "temporal_accuracy": accuracy,
+        "confusion_rate": confusion_rate,
+        "missed_rate": missed_rate,
+    }
+
+    return summary, details
+
+def class_metrics(details):
+    classes = ["MEDICO", "PACIENTE", "DESCONOCIDO"]
+    result = {}
+
+    for cls in classes:
+        cls_rows = [d for d in details if d["gt_speaker"] == cls]
+        total = len(cls_rows)
+
+        if total == 0:
+            result[cls] = {
+                "segments": 0,
+                "correct": 0,
+                "accuracy": None,
+            }
+            continue
+
+        correct = sum(1 for d in cls_rows if d["status"] == "correcto")
+
+        result[cls] = {
+            "segments": total,
+            "correct": correct,
+            "accuracy": correct / total,
+        }
+
+    return result
+
+def confusion_matrix(details):
+    labels = ["MEDICO", "PACIENTE", "DESCONOCIDO"]
+    matrix = {gt: {pred: 0 for pred in labels} for gt in labels}
+
+    for d in details:
+        gt = d["gt_speaker"]
+        pred = d["mapped_speaker"]
+
+        if gt not in labels:
+            gt = "DESCONOCIDO"
+
+        if pred not in labels:
+            pred = "DESCONOCIDO"
+
+        matrix[gt][pred] += 1
+
+    return matrix
+
+
+def write_latex_summary(summary, gt_speakers, pred_speakers, out_path):
+    df = pd.DataFrame([{
+        "Locutores GT": gt_speakers,
+        "Locutores pred.": pred_speakers,
+        "Accuracy temporal": summary["temporal_accuracy"],
+        "Confusión": summary["confusion_rate"],
+        "No detectado": summary["missed_rate"],
+    }])
+
+    latex = df.to_latex(
+        index=False,
+        float_format="%.3f",
+        caption="Evaluación inicial de diarización frente al ground truth.",
+        label="tab:diarization_eval_v1",
+        escape=True,
+    )
+
+    out_path.write_text(latex, encoding="utf-8")
+
+def run_evaluation_for_collar(gt_segments_raw, pred_segments, collar):
+    gt_segments = apply_collar_to_gt(gt_segments_raw, collar)
+
+    mapping, overlap_table = build_speaker_mapping(gt_segments, pred_segments)
+    summary, details = evaluate(gt_segments, pred_segments, mapping)
+
+    metrics_by_class = class_metrics(details)
+
+    return {
+        "collar": collar,
+        "evaluated_segments": len(gt_segments),
+        "temporal_accuracy": summary["temporal_accuracy"],
+        "confusion_rate": summary["confusion_rate"],
+        "missed_rate": summary["missed_rate"],
+        "medico_accuracy": metrics_by_class["MEDICO"]["accuracy"],
+        "paciente_accuracy": metrics_by_class["PACIENTE"]["accuracy"],
+        "desconocido_accuracy": metrics_by_class["DESCONOCIDO"]["accuracy"],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Evaluación inicial de diarización frente a ground truth.")
+    parser.add_argument("--gt", default="ground_truth/consulta1_groundtruth.tsv")
+    parser.add_argument("--pred", default="runs/whisperx_small_diarization/consulta1_16k_mono.json")
+    parser.add_argument("--collar", type=float, default=0.5)
+    parser.add_argument(
+        "--collars",
+        type=float,
+        nargs="*",
+        default=None,
+        help="Lista de collars para análisis de sensibilidad. Ejemplo: --collars 0 0.25 0.5 0.75 1.0"
+    )
+    parser.add_argument("--out_dir", default="runs/diarization_eval")
+
+    args = parser.parse_args()
+
+    gt_path = Path(args.gt)
+    pred_path = Path(args.pred)
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    gt_segments_raw = load_ground_truth(gt_path)
+    gt_segments = apply_collar_to_gt(gt_segments_raw, args.collar)
+    pred_segments = load_whisperx_diarization(pred_path)
+    collars = args.collars if args.collars is not None else [args.collar]
+
+    sensitivity_rows = [
+        run_evaluation_for_collar(gt_segments_raw, pred_segments, c)
+        for c in collars
+    ]
+
+    sensitivity_df = pd.DataFrame(sensitivity_rows)
+    sensitivity_df.to_csv(
+        out_dir / "diarization_collar_sensitivity.csv",
+        index=False,
+        encoding="utf-8"
+    )
+
+    sensitivity_latex = sensitivity_df.to_latex(
+        index=False,
+        float_format="%.3f",
+        caption="Análisis de sensibilidad de la evaluación de diarización según el margen temporal.",
+        label="tab:diarization_collar_sensitivity",
+        escape=True,
+    )
+
+    Path(out_dir / "diarization_collar_sensitivity.tex").write_text(
+        sensitivity_latex,
+        encoding="utf-8"
+    )
+
+    # ==========================================================
+    # Mostrar distribución de locutores
+    # ==========================================================
+
+    gt_counter = Counter(seg["speaker"] for seg in gt_segments_raw)
+    pred_counter = Counter(seg["speaker"] for seg in pred_segments)
+
+    print("\n=== LOCUTORES EN GROUND TRUTH ===")
+    for speaker, n in gt_counter.most_common():
+        print(f"{speaker:<45} {n:3d} segmentos")
+
+    print(f"\nTotal locutores GT: {len(gt_counter)}")
+
+    print("\n=== LOCUTORES DETECTADOS POR WHISPERX ===")
+    for speaker, n in pred_counter.most_common():
+        print(f"{speaker:<15} {n:3d} segmentos")
+
+    print(f"\nTotal locutores detectados: {len(pred_counter)}")
+    print()
+
+    mapping, overlap_table = build_speaker_mapping(gt_segments, pred_segments)
+    summary, details = evaluate(gt_segments, pred_segments, mapping)
+    metrics_by_class = class_metrics(details)
+    conf_matrix = confusion_matrix(details)
+
+    gt_speakers = len(set(seg["speaker"] for seg in gt_segments_raw))
+    pred_speakers = len(set(seg["speaker"] for seg in pred_segments))
+
+    summary.update({
+        "collar_seconds": args.collar,
+        "gt_speakers": gt_speakers,
+        "predicted_speakers": pred_speakers,
+        "speaker_mapping": mapping,
+        "gt_segments": len(gt_segments_raw),
+        "pred_segments": len(pred_segments),
+        "metrics_by_class": metrics_by_class,
+        "confusion_matrix": conf_matrix,
+    })
+
+    pd.DataFrame(details).to_csv(out_dir / "diarization_details.csv", index=False, encoding="utf-8")
+    Path(out_dir / "diarization_summary.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2),
+        encoding="utf-8"
+    )
+
+    pd.DataFrame([summary]).to_csv(out_dir / "diarization_summary.csv", index=False, encoding="utf-8")
+
+    write_latex_summary(
+        summary,
+        gt_speakers,
+        pred_speakers,
+        out_dir / "diarization_summary.tex"
+    )
+
+    print("\n=== EVALUACIÓN DIARIZACIÓN V1 ===\n")
+    print(f"GT: {gt_path}")
+    print(f"Predicción: {pred_path}")
+    print(f"Collar: {args.collar} s")
+    print()
+    print(f"Locutores GT: {gt_speakers}")
+    print(f"Locutores predichos: {pred_speakers}")
+    print(f"Segmentos GT: {len(gt_segments_raw)}")
+    print(f"Segmentos predichos: {len(pred_segments)}")
+    print()
+    print("Mapeo automático:")
+    for pred, gt in mapping.items():
+        print(f"  {pred} -> {gt}")
+    print()
+    print(f"Accuracy temporal: {summary['temporal_accuracy']:.3f}")
+    print(f"Confusión: {summary['confusion_rate']:.3f}")
+    print(f"No detectado: {summary['missed_rate']:.3f}")
+    print()
+    print("\nMétricas por clase:")
+    for cls, values in metrics_by_class.items():
+        acc = values["accuracy"]
+        acc_txt = "NA" if acc is None else f"{acc:.3f}"
+        print(f"  {cls:<12} segmentos={values['segments']:3d} correctos={values['correct']:3d} accuracy={acc_txt}")
+
+    print("\nMatriz de confusión:")
+    for gt, row in conf_matrix.items():
+        print(f"  {gt}: {row}")
+    print()
+    print("Archivos generados:")
+    print(f"- {out_dir / 'diarization_summary.csv'}")
+    print(f"- {out_dir / 'diarization_summary.json'}")
+    print(f"- {out_dir / 'diarization_details.csv'}")
+    print(f"- {out_dir / 'diarization_summary.tex'}")
+
+
+if __name__ == "__main__":
+    main()

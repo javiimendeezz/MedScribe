@@ -129,25 +129,25 @@
 291.822823	294.690423	MEDICO | Como siempre, endurecido pero que está como siempre
 294.460556	294.661690	PACIENTE | Si
 295.023731	295.765055	PACIENTE | Si, está bien
-306.758479	308.873262	PERSONA 3(POSIBLE MEDICO EN PRACTICAS) | Dese la vuelta un segundillo
-309.442185	310.080067	PERSONA 3 | [Inaudible]
-319.021922	320.475835	PERSONA 3 | Y acabo a las nueve [inaudible]
+306.758479	308.873262	DESCONOCIDO | Dese la vuelta un segundillo
+309.442185	310.080067	DESCONOCIDO | [Inaudible]
+319.021922	320.475835	DESCONOCIDO | Y acabo a las nueve [inaudible]
 330.796896	331.176178	DESCONOCIDO | ¿Nada más?
 332.882946	333.233494	DESCONOCIDO | Gracias
 333.767937	335.003476	MEDICO | Ay si si si que no tiene
 335.239090	335.549411	MEDICO | Vale
-347.899055	348.623138	PERSONA 3 | Dese la vuelta
-349.841437	350.634481	PERSONA 3 | [inaudible]
+347.899055	348.623138	DESCONOCIDO | Dese la vuelta
+349.841437	350.634481	DESCONOCIDO | [inaudible]
 352.151608	353.634255	MEDICO | Ehhhh...
-355.019208	356.099586	PERSONA 3 | Usted ha echado pelillo
+355.019208	356.099586	DESCONOCIDO | Usted ha echado pelillo
 356.657015	361.306090	MEDICO | La analítica se la saca... María el dia antes de venir, ¿no?
 361.949720	362.260041	PACIENTE | No
 363.081818	365.081667	MEDICO | ¿Se la saca en el centro de salud o viene otro día?
-363.305939	363.736941	PERSONA 3 | He acabado ya
+363.305939	363.736941	DESCONOCIDO | He acabado ya
 364.943747	368.495203	PACIENTE | Aqui... pero... bueno el día antes de venir si, la vez anterior
 367.926280	370.782387	MEDICO | Si ,Sara la vez anterior es a lo que me refiero, eso
 369.656035	370.696187	PACIENTE | Eso, eso
-370.087037	370.828360	PERSONA 4 | Abuelo...
+370.087037	370.828360	DESCONOCIDO | Abuelo...
 371.247869	371.684618	PACIENTE | Hace un mes
 372.075393	372.764996	MEDICO | Eso es
 374.109722	374.810819	PACIENTE | ¿Cómo está?
@@ -163,11 +163,11 @@
 391.752070	393.263450	PACIENTE | Eh 661
 393.527798	394.010521	MEDICO | ¿Si?
 394.182921	395.320767	PACIENTE | 58
-395.521901	395.952903	MÉDICO | Si
+395.521901	395.952903	MEDICO | Si
 396.096570	396.803413	PACIENTE | 80
 397.550483	398.653849	PACIENTE | 56
 398.757289	399.084851	MEDICO | Vale
-399.820427	403.320163	MÉDICO | Esto es para... Conchi
+399.820427	403.320163	MEDICO | Esto es para... Conchi
 399.820427	403.320163	PACIENTE | Nuria, todos estos ca... cambios de coloración
 403.573018	405.199332	MEDICO | Todo está bien de coloración
 405.854455	410.285155	MEDICO | Todo esto de toda zona asi vascularizada todo esto es de la radioterapia
@@ -177,30 +177,30 @@
 424.335820	425.008183	MEDICO | Si
 426.025348	428.140131	MEDICO | Pero vamos eso está como siempre
 427.186180	429.117069	DESCONOCIDO | Bueno ya esta [inaudible] le eschucho un segundo
-431.760548	432.875406	DESCONOCIDO(POSIBLE MEDICO EN PRACTICAS) | Donde esconde esto
-435.478658	436.967052	DESCONOCIDO(POSIBLE MEDICO EN PRACTICAS) | Respíreme fuerte por la boca
+431.760548	432.875406	DESCONOCIDO | Donde esconde esto
+435.478658	436.967052	DESCONOCIDO | Respíreme fuerte por la boca
 443.340134	444.432006	MEDICO | ¿Hoy no has ido...
-445.466411	445.960626	MÉDICO | ¿Y eso?
-446.690456	448.477678	HIJO PACIENTE | Porque ha venido con mi madre aqui
+445.466411	445.960626	MEDICO | ¿Y eso?
+446.690456	448.477678	DESCONOCIDO | Porque ha venido con mi madre aqui
 448.604105	449.000627	MEDICO | Vale
-449.701724	450.678661	HIJO PACIENTE | Para acompañarla
+449.701724	450.678661	DESCONOCIDO | Para acompañarla
 450.908529	451.374011	
 450.908529	451.374011	MEDICO | Muy bien
-454.005997	456.637982	HIJO PACIENTE | Rene, yo puedo entrar dentro con mi [inaudible]
+454.005997	456.637982	DESCONOCIDO | Rene, yo puedo entrar dentro con mi [inaudible]
 456.609249	459.965317	MEDICO | No, no puedes entrar Dani, porque es un sitio muy pequeño
 460.637681	469.274960	MEDICO | Entonces están, estan todos los pacientes, muy están sentados vamos están en sillones o están en camas
 469.700216	475.561843	MEDICO | Pero no hay un espacio para que estén los familiares y luego además están las enfermeras por allí trabajando
 476.251446	480.297118	MEDICO | Entonces los familiares no pueden entrar, que lo suyo sería que pudieran entrar pero...
-479.779915	482.182033	DESCONOCIDO (CONCHI/SECRETARIA??) | Esque viene el marido de María
+479.779915	482.182033	DESCONOCIDO | Esque viene el marido de María
 481.848725	483.067024	MEDICO | Vale, pues que pase
-485.227780	486.687440	MARIDO PACIENTE | Gracias Conchi
-486.503546	487.124189	CONCHI | Nada
+485.227780	486.687440	DESCONOCIDO | Gracias Conchi
+486.503546	487.124189	DESCONOCIDO | Nada
 488.216061	489.342413	MEDICO | Que ya ha conseguido aparcar
-491.836478	492.664001	MARIDO PACIENTE | Madre mia...
+491.836478	492.664001	DESCONOCIDO | Madre mia...
 493.215684	494.571903	MEDICO | Está tremenda la cosa
-494.571903	495.709749	MARIDO PACIENTE | Pero tremenda
+494.571903	495.709749	DESCONOCIDO | Pero tremenda
 501.559882	502.812661	MEDICO | Está muy bien, ya le he dicho que reclame el TAC
-501.559882	502.812661	MARIDO PACIENTE | ¿Cómo va la señora?
+501.559882	502.812661	DESCONOCIDO | ¿Cómo va la señora?
 505.869902	512.501586	MEDICO | Entonces esta vez en vez de darle para tres... para que se ponga tres tratamientos, se va a poner el de hoy y otro
 512.880868	520.995198	MEDICO | Para que asi a ver si podemos ver el TAC para la siguiente vez ,y le he pedido también un ecocardiograma, que no hacemos desde octubre.
 522.029603	525.052364	PACIENTE | Ay tengo una... Tengo tambien...
@@ -234,9 +234,9 @@
 582.622735	584.277783	MEDICO | pues esa es la que tiene que apuntar
 585.105307	586.691394	MEDICO | Los dos que se apunten
 587.151130	589.288899	MEDICO | Él el no quiere
-590.691093	594.001188	MARIDO PACIENTE | Yo cojo, yo cojo la chapulina y cavo...
+590.691093	594.001188	DESCONOCIDO | Yo cojo, yo cojo la chapulina y cavo...
 594.782738	598.575556	MEDICO | Ah vale, vale vale... Vale, que ya tiene excusa
-595.403381	597.196349	MARIDO PACINENTE | Entonces yo tengo ejercicio
+595.403381	597.196349	DESCONOCIDO | Entonces yo tengo ejercicio
 598.920357	600.161643	MEDICO | Vale, vale
 600.368524	611.172307	MEDICO | Ehhh... Para que le de cita conchi par al ecografía del corazón, nosotros nos vemos el 22 de mayo, la proxima vez que le tocaría sería del 1 de mayo, pero como es fiesta...
 611.540095	612.206712	PACIENTE | Si
@@ -255,7 +255,7 @@
 658.042336	662.754624	MEDICO | Claro, hasta que le vea el otorrino y vea si le tiene que quiene que quitar el moco o no.
 662.317876	665.788878	PACIENTE | Pendiente de mi, mamá me pone su brazo eh
 667.099124	668.754172	PACIENTE | Un salero de hijo
-669.466762	671.443624	MARIDO PACIENTE | Venga hasta luego
+669.466762	671.443624	DESCONOCIDO | Venga hasta luego
 671.190770	673.466460	MEDICO | Nos vemos María, hasta luego
 671.650505	673.190619	PACIENTE | Hasta luego doctora
 674.248011	675.282415	PACIENTE | Y compañía

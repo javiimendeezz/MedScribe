@@ -117,7 +117,7 @@ def build_speaker_mapping(gt_segments, pred_segments):
     return mapping, overlap_table
 
 
-def evaluate(gt_segments, pred_segments, mapping):
+def evaluate(gt_samples, pred_samples, mapping):
     total_time = 0.0
     correct_time = 0.0
     confused_time = 0.0
@@ -125,7 +125,7 @@ def evaluate(gt_segments, pred_segments, mapping):
 
     details = []
 
-    for gt in gt_segments:
+    for gt in gt_samples:
         gt_duration = gt["end"] - gt["start"]
         total_time += gt_duration
 
@@ -133,7 +133,7 @@ def evaluate(gt_segments, pred_segments, mapping):
         best_pred_speaker = None
         best_mapped_speaker = None
 
-        for pred in pred_segments:
+        for pred in pred_samples:
             ov = overlap(gt["start"], gt["end"], pred["start"], pred["end"])
 
             if ov > best_overlap:
@@ -190,7 +190,7 @@ def class_metrics(details):
 
         if total == 0:
             result[cls] = {
-                "segments": 0,
+                "samples": 0,
                 "correct": 0,
                 "accuracy": None,
             }
@@ -199,7 +199,7 @@ def class_metrics(details):
         correct = sum(1 for d in cls_rows if d["status"] == "correcto")
 
         result[cls] = {
-            "segments": total,
+            "samples": total,
             "correct": correct,
             "accuracy": correct / total,
         }
@@ -232,6 +232,8 @@ def write_latex_summary(summary, gt_speakers, pred_speakers, out_path):
         "Accuracy temporal": summary["temporal_accuracy"],
         "Confusión": summary["confusion_rate"],
         "No detectado": summary["missed_rate"],
+        "Muestras evaluadas": summary["evaluated_samples"],
+        "Resolución (s)": summary["resolution_seconds"],
     }])
 
     latex = df.to_latex(
@@ -245,13 +247,13 @@ def write_latex_summary(summary, gt_speakers, pred_speakers, out_path):
     out_path.write_text(latex, encoding="utf-8")
 
 def run_evaluation_for_collar(gt_segments_raw, pred_segments, collar, resolution):
-    gt_segments = apply_collar_to_gt(gt_segments_raw, collar)
+    gt_samples = apply_collar_to_gt(gt_segments_raw, collar)
 
     mapping, overlap_table = build_speaker_mapping(gt_segments, pred_segments)
 
     details = build_temporal_samples(
-        gt_segments_raw=gt_segments_raw,
-        pred_segments=pred_segments,
+        gt_samples_raw=gt_samples_raw,
+        pred_samples=pred_samples,
         mapping=mapping,
         collar=collar,
         resolution=resolution,
@@ -286,30 +288,30 @@ def label_at_time(segments, t):
     return None
 
 
-def is_near_gt_boundary(gt_segments_raw, t, collar):
+def is_near_gt_boundary(gt_samples_raw, t, collar):
     if collar <= 0:
         return False
 
-    for seg in gt_segments_raw:
+    for seg in gt_samples_raw:
         if abs(t - seg["start"]) <= collar or abs(t - seg["end"]) <= collar:
             return True
 
     return False
 
 
-def build_temporal_samples(gt_segments_raw, pred_segments, mapping, collar=0.5, resolution=0.1):
-    start_time, end_time = get_time_bounds(gt_segments_raw, pred_segments)
+def build_temporal_samples(gt_samples_raw, pred_samples, mapping, collar=0.5, resolution=0.1):
+    start_time, end_time = get_time_bounds(gt_samples_raw, pred_samples)
 
     rows = []
     t = start_time
 
     while t <= end_time:
-        if is_near_gt_boundary(gt_segments_raw, t, collar):
+        if is_near_gt_boundary(gt_samples_raw, t, collar):
             t += resolution
             continue
 
-        gt_label = label_at_time(gt_segments_raw, t)
-        pred_label_raw = label_at_time(pred_segments, t)
+        gt_label = label_at_time(gt_samples_raw, t)
+        pred_label_raw = label_at_time(pred_samples, t)
         pred_label = mapping.get(pred_label_raw, pred_label_raw) if pred_label_raw else None
 
         if gt_label is None:
@@ -379,15 +381,15 @@ def main():
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    gt_segments_raw = load_ground_truth(gt_path)
-    gt_segments = apply_collar_to_gt(gt_segments_raw, args.collar)
-    pred_segments = load_whisperx_diarization(pred_path)
+    gt_samples_raw = load_ground_truth(gt_path)
+    gt_samples = apply_collar_to_gt(gt_samples_raw, args.collar)
+    pred_samples = load_whisperx_diarization(pred_path)
     collars = args.collars if args.collars is not None else [args.collar]
 
     sensitivity_rows = [
         run_evaluation_for_collar(
-            gt_segments_raw=gt_segments_raw,
-            pred_segments=pred_segments,
+            gt_samples_raw=gt_samples_raw,
+            pred_samples=pred_samples,
             collar=c,
             resolution=args.resolution,
         )
@@ -418,8 +420,8 @@ def main():
     # Mostrar distribución de locutores
     # ==========================================================
 
-    gt_counter = Counter(seg["speaker"] for seg in gt_segments_raw)
-    pred_counter = Counter(seg["speaker"] for seg in pred_segments)
+    gt_counter = Counter(seg["speaker"] for seg in gt_samples_raw)
+    pred_counter = Counter(seg["speaker"] for seg in pred_samples)
 
     print("\n=== LOCUTORES EN GROUND TRUTH ===")
     for speaker, n in gt_counter.most_common():
@@ -434,11 +436,11 @@ def main():
     print(f"\nTotal locutores detectados: {len(pred_counter)}")
     print()
 
-    mapping, overlap_table = build_speaker_mapping(gt_segments, pred_segments)
+    mapping, overlap_table = build_speaker_mapping(gt_samples, pred_samples)
 
     details = build_temporal_samples(
-        gt_segments_raw=gt_segments_raw,
-        pred_segments=pred_segments,
+        gt_samples_raw=gt_samples_raw,
+        pred_samples=pred_samples,
         mapping=mapping,
         collar=args.collar,
         resolution=args.resolution,
@@ -451,16 +453,22 @@ def main():
     metrics_by_class = class_metrics(details)
     conf_matrix = confusion_matrix(details)
 
-    gt_speakers = len(set(seg["speaker"] for seg in gt_segments_raw))
-    pred_speakers = len(set(seg["speaker"] for seg in pred_segments))
-
+    gt_speakers = len(set(seg["speaker"] for seg in gt_samples_raw))
+    pred_speakers = len(set(seg["speaker"] for seg in pred_samples))
     summary.update({
+        "evaluation_method": "temporal_sampling",
+        "evaluation_version": "2.0",
         "collar_seconds": args.collar,
+        "resolution_seconds": summary["resolution_seconds"],
+
         "gt_speakers": gt_speakers,
         "predicted_speakers": pred_speakers,
         "speaker_mapping": mapping,
-        "gt_segments": len(gt_segments_raw),
-        "pred_segments": len(pred_segments),
+
+        "gt_segments": len(gt_samples_raw),
+        "pred_segments": len(pred_samples),
+        "evaluated_samples": summary["evaluated_samples"],
+
         "metrics_by_class": metrics_by_class,
         "confusion_matrix": conf_matrix,
     })
@@ -480,15 +488,15 @@ def main():
         out_dir / "diarization_summary.tex"
     )
 
-    print("\n=== EVALUACIÓN DIARIZACIÓN V1 ===\n")
+    print("\n=== EVALUACIÓN DIARIZACIÓN TEMPORAL ===\n")
     print(f"GT: {gt_path}")
     print(f"Predicción: {pred_path}")
     print(f"Collar: {args.collar} s")
     print()
     print(f"Locutores GT: {gt_speakers}")
     print(f"Locutores predichos: {pred_speakers}")
-    print(f"Segmentos GT: {len(gt_segments_raw)}")
-    print(f"Segmentos predichos: {len(pred_segments)}")
+    print(f"Segmentos GT: {len(gt_samples_raw)}")
+    print(f"Segmentos predichos: {len(pred_samples)}")
     print()
     print("Mapeo automático:")
     for pred, gt in mapping.items():
@@ -502,7 +510,7 @@ def main():
     for cls, values in metrics_by_class.items():
         acc = values["accuracy"]
         acc_txt = "NA" if acc is None else f"{acc:.3f}"
-        print(f"  {cls:<12} segmentos={values['segments']:3d} correctos={values['correct']:3d} accuracy={acc_txt}")
+        print(f"  {cls:<12} muestras={values['samples']:3d} correctos={values['correct']:3d} accuracy={acc_txt}")
 
     print("\nMatriz de confusión:")
     for gt, row in conf_matrix.items():

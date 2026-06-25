@@ -264,11 +264,96 @@ def run_evaluation_for_collar(gt_segments_raw, pred_segments, collar):
     }
 
 
+def get_time_bounds(gt_segments, pred_segments):
+    starts = [s["start"] for s in gt_segments + pred_segments]
+    ends = [s["end"] for s in gt_segments + pred_segments]
+    return min(starts), max(ends)
+
+
+def label_at_time(segments, t):
+    for seg in segments:
+        if seg["start"] <= t < seg["end"]:
+            return seg["speaker"]
+    return None
+
+
+def is_near_gt_boundary(gt_segments_raw, t, collar):
+    if collar <= 0:
+        return False
+
+    for seg in gt_segments_raw:
+        if abs(t - seg["start"]) <= collar or abs(t - seg["end"]) <= collar:
+            return True
+
+    return False
+
+
+def build_temporal_samples(gt_segments_raw, pred_segments, mapping, collar=0.5, resolution=0.1):
+    start_time, end_time = get_time_bounds(gt_segments_raw, pred_segments)
+
+    rows = []
+    t = start_time
+
+    while t <= end_time:
+        if is_near_gt_boundary(gt_segments_raw, t, collar):
+            t += resolution
+            continue
+
+        gt_label = label_at_time(gt_segments_raw, t)
+        pred_label_raw = label_at_time(pred_segments, t)
+        pred_label = mapping.get(pred_label_raw, pred_label_raw) if pred_label_raw else None
+
+        if gt_label is None:
+            t += resolution
+            continue
+
+        if pred_label is None:
+            status = "no_detectado"
+        elif pred_label == gt_label:
+            status = "correcto"
+        else:
+            status = "confusion"
+
+        rows.append({
+            "time": round(t, 3),
+            "gt_speaker": gt_label,
+            "pred_speaker": pred_label_raw,
+            "mapped_speaker": pred_label,
+            "status": status,
+        })
+
+        t += resolution
+
+    return rows
+
+
+def evaluate_temporal_samples(samples, resolution):
+    total = len(samples)
+    correct = sum(1 for s in samples if s["status"] == "correcto")
+    confused = sum(1 for s in samples if s["status"] == "confusion")
+    missed = sum(1 for s in samples if s["status"] == "no_detectado")
+
+    total_time = total * resolution
+
+    return {
+        "total_time_evaluated": total_time,
+        "correct_time": correct * resolution,
+        "confused_time": confused * resolution,
+        "missed_time": missed * resolution,
+        "temporal_accuracy": correct / total if total else 0.0,
+        "confusion_rate": confused / total if total else 0.0,
+        "missed_rate": missed / total if total else 0.0,
+        "evaluated_samples": total,
+        "resolution_seconds": resolution,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Evaluación inicial de diarización frente a ground truth.")
     parser.add_argument("--gt", default="ground_truth/consulta1_groundtruth.tsv")
     parser.add_argument("--pred", default="runs/whisperx_small_diarization/consulta1_16k_mono.json")
     parser.add_argument("--collar", type=float, default=0.5)
+    parser.add_argument("--resolution", type=float,  default=0.1, help="Resolución temporal en segundos para evaluación por muestreo")
     parser.add_argument(
         "--collars",
         type=float,
@@ -336,7 +421,19 @@ def main():
     print()
 
     mapping, overlap_table = build_speaker_mapping(gt_segments, pred_segments)
-    summary, details = evaluate(gt_segments, pred_segments, mapping)
+
+    details = build_temporal_samples(
+        gt_segments_raw=gt_segments_raw,
+        pred_segments=pred_segments,
+        mapping=mapping,
+        collar=args.collar,
+        resolution=args.resolution,
+    )
+
+    summary = evaluate_temporal_samples(
+        details,
+        args.resolution,
+    )
     metrics_by_class = class_metrics(details)
     conf_matrix = confusion_matrix(details)
 

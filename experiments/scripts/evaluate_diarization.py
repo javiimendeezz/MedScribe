@@ -244,17 +244,26 @@ def write_latex_summary(summary, gt_speakers, pred_speakers, out_path):
 
     out_path.write_text(latex, encoding="utf-8")
 
-def run_evaluation_for_collar(gt_segments_raw, pred_segments, collar):
+def run_evaluation_for_collar(gt_segments_raw, pred_segments, collar, resolution):
     gt_segments = apply_collar_to_gt(gt_segments_raw, collar)
 
     mapping, overlap_table = build_speaker_mapping(gt_segments, pred_segments)
-    summary, details = evaluate(gt_segments, pred_segments, mapping)
 
+    details = build_temporal_samples(
+        gt_segments_raw=gt_segments_raw,
+        pred_segments=pred_segments,
+        mapping=mapping,
+        collar=collar,
+        resolution=resolution,
+    )
+
+    summary = evaluate_temporal_samples(details, resolution)
     metrics_by_class = class_metrics(details)
 
     return {
         "collar": collar,
-        "evaluated_segments": len(gt_segments),
+        "evaluated_samples": summary["evaluated_samples"],
+        "evaluated_time_seconds": summary["total_time_evaluated"],
         "temporal_accuracy": summary["temporal_accuracy"],
         "confusion_rate": summary["confusion_rate"],
         "missed_rate": summary["missed_rate"],
@@ -376,7 +385,12 @@ def main():
     collars = args.collars if args.collars is not None else [args.collar]
 
     sensitivity_rows = [
-        run_evaluation_for_collar(gt_segments_raw, pred_segments, c)
+        run_evaluation_for_collar(
+            gt_segments_raw=gt_segments_raw,
+            pred_segments=pred_segments,
+            collar=c,
+            resolution=args.resolution,
+        )
         for c in collars
     ]
 

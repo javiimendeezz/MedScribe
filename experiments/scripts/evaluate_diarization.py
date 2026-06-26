@@ -4,8 +4,9 @@ import re
 from pathlib import Path
 from collections import defaultdict, Counter
 import matplotlib.pyplot as plt
-
 import pandas as pd
+from pyannote.core import Annotation, Segment
+from pyannote.metrics.diarization import DiarizationErrorRate
 
 
 def parse_gt_line(line: str):
@@ -532,6 +533,33 @@ def plot_timeline(details):
 
     save_figure("diarization_timeline")
 
+def segments_to_annotation(segments, uri="consulta"):
+    annotation = Annotation(uri=uri)
+
+    for idx, seg in enumerate(segments):
+        start = float(seg["start"])
+        end = float(seg["end"])
+        speaker = seg["speaker"]
+
+        if end <= start:
+            continue
+
+        annotation[Segment(start, end), idx] = speaker
+
+    return annotation
+
+def compute_official_der(gt_segments_raw, pred_segments, collar):
+    reference = segments_to_annotation(gt_segments_raw, uri="consulta")
+    hypothesis = segments_to_annotation(pred_segments, uri="consulta")
+
+    metric = DiarizationErrorRate(collar=collar, skip_overlap=False)
+    der = float(metric(reference, hypothesis))
+
+    return {
+        "DER": der,
+        "DER_percent": der * 100,
+    }
+
 
 def main():
     parser = argparse.ArgumentParser(description="Evaluación inicial de diarización frente a ground truth.")
@@ -626,6 +654,11 @@ def main():
     )
     metrics_by_class = class_metrics(details)
     conf_matrix = confusion_matrix(details)
+    official_metrics = compute_official_der(
+        gt_segments_raw=gt_samples_raw,
+        pred_segments=pred_samples,
+        collar=args.collar,
+    )
     plot_collar_accuracy(sensitivity_df)
     plot_collar_class_accuracy(sensitivity_df)
     plot_confusion_matrix(conf_matrix)
@@ -649,6 +682,7 @@ def main():
 
         "metrics_by_class": metrics_by_class,
         "confusion_matrix": conf_matrix,
+        "official_metrics": official_metrics,
     })
 
     pd.DataFrame(details).to_csv(out_dir / "diarization_details.csv", index=False, encoding="utf-8")
@@ -686,6 +720,9 @@ def main():
     print(f"Confusión: {summary['confusion_rate']:.3f}")
     print(f"No detectado: {summary['missed_rate']:.3f}")
     print()
+    print("Métricas oficiales pyannote:")
+    print(f"DER: {official_metrics['DER']:.3f}")
+    print(f"DER (%): {official_metrics['DER_percent']:.2f}")
 
     print("\nMétricas por clase:")
     for cls, values in metrics_by_class.items():

@@ -465,6 +465,73 @@ def plot_confusion_matrix(conf_matrix: dict):
     plt.tight_layout()
     save_figure("diarization_confusion_matrix")
 
+def plot_timeline(details):
+    ensure_figures_dir()
+
+    if not details:
+        return
+
+    label_colors = {
+        "MEDICO": "#4C72B0",
+        "PACIENTE": "#55A868",
+        "DESCONOCIDO": "#999999",
+        None: "#FFFFFF",
+    }
+
+    df = pd.DataFrame(details)
+
+    fig, ax = plt.subplots(figsize=(14, 3.5))
+
+    y_positions = {
+        "Ground truth": 1,
+        "WhisperX": 0,
+    }
+
+    for _, row in df.iterrows():
+        start = row["time"]
+        width = 0.1
+
+        gt_color = label_colors.get(row["gt_speaker"], "#FFFFFF")
+        pred_color = label_colors.get(row["mapped_speaker"], "#FFFFFF")
+
+        ax.broken_barh(
+            [(start, width)],
+            (y_positions["Ground truth"] - 0.35, 0.3),
+            facecolors=gt_color,
+        )
+
+        ax.broken_barh(
+            [(start, width)],
+            (y_positions["WhisperX"] - 0.35, 0.3),
+            facecolors=pred_color,
+        )
+
+    ax.set_yticks([y_positions["WhisperX"] - 0.2, y_positions["Ground truth"] - 0.2])
+    ax.set_yticklabels(["WhisperX", "Ground truth"])
+
+    ax.set_xlabel("Tiempo (s)")
+    ax.set_title("Comparación temporal de diarización: ground truth vs WhisperX")
+    ax.set_ylim(-0.6, 1.3)
+
+    legend_handles = [
+        plt.Rectangle((0, 0), 1, 1, color=label_colors["MEDICO"], label="Médico"),
+        plt.Rectangle((0, 0), 1, 1, color=label_colors["PACIENTE"], label="Paciente"),
+        plt.Rectangle((0, 0), 1, 1, color=label_colors["DESCONOCIDO"], label="Desconocido"),
+    ]
+
+    ax.legend(
+        handles=legend_handles,
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.25),
+        ncol=3,
+        frameon=False,
+    )
+
+    ax.grid(axis="x", alpha=0.25)
+    plt.tight_layout()
+
+    save_figure("diarization_timeline")
+
 
 def main():
     parser = argparse.ArgumentParser(description="Evaluación inicial de diarización frente a ground truth.")
@@ -562,6 +629,7 @@ def main():
     plot_collar_accuracy(sensitivity_df)
     plot_collar_class_accuracy(sensitivity_df)
     plot_confusion_matrix(conf_matrix)
+    plot_timeline(details)
 
     gt_speakers = len(set(seg["speaker"] for seg in gt_samples_raw))
     pred_speakers = len(set(seg["speaker"] for seg in pred_samples))
@@ -646,6 +714,8 @@ def main():
     print(f"- {out_dir / 'diarization_summary.json'}")
     print(f"- {out_dir / 'diarization_details.csv'}")
     print(f"- {out_dir / 'diarization_summary.tex'}")
+    print(f"- {FIGURES_DIR / 'diarization_timeline.png'}")
+    print(f"- {FIGURES_DIR / 'diarization_timeline.pdf'}")
 
 
 if __name__ == "__main__":

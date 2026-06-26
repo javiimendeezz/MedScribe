@@ -6,7 +6,7 @@ from collections import defaultdict, Counter
 import matplotlib.pyplot as plt
 import pandas as pd
 from pyannote.core import Annotation, Segment
-from pyannote.metrics.diarization import DiarizationErrorRate
+from pyannote.metrics.diarization import DiarizationErrorRate, JaccardErrorRate
 
 
 def parse_gt_line(line: str):
@@ -548,16 +548,24 @@ def segments_to_annotation(segments, uri="consulta"):
 
     return annotation
 
-def compute_official_der(gt_segments_raw, pred_segments, collar):
+def compute_official_metrics(gt_segments_raw, pred_segments, collar):
     reference = segments_to_annotation(gt_segments_raw, uri="consulta")
     hypothesis = segments_to_annotation(pred_segments, uri="consulta")
 
-    metric = DiarizationErrorRate(collar=collar, skip_overlap=False)
-    der = float(metric(reference, hypothesis))
+    der_metric = DiarizationErrorRate(collar=collar, skip_overlap=False)
+    der = float(der_metric(reference, hypothesis))
+
+    try:
+        jer_metric = JaccardErrorRate(collar=collar, skip_overlap=False)
+        jer = float(jer_metric(reference, hypothesis))
+    except Exception:
+        jer = None
 
     return {
         "DER": der,
         "DER_percent": der * 100,
+        "JER": jer,
+        "JER_percent": None if jer is None else jer * 100,
     }
 
 
@@ -654,7 +662,7 @@ def main():
     )
     metrics_by_class = class_metrics(details)
     conf_matrix = confusion_matrix(details)
-    official_metrics = compute_official_der(
+    official_metrics = compute_official_metrics(
         gt_segments_raw=gt_samples_raw,
         pred_segments=pred_samples,
         collar=args.collar,
@@ -723,6 +731,12 @@ def main():
     print("Métricas oficiales pyannote:")
     print(f"DER: {official_metrics['DER']:.3f}")
     print(f"DER (%): {official_metrics['DER_percent']:.2f}")
+
+    if official_metrics["JER"] is not None:
+        print(f"JER: {official_metrics['JER']:.3f}")
+        print(f"JER (%): {official_metrics['JER_percent']:.2f}")
+    else:
+        print("JER: no disponible")
 
     print("\nMétricas por clase:")
     for cls, values in metrics_by_class.items():

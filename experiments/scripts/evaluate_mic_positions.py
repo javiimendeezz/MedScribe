@@ -7,9 +7,14 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Optional, Tuple
+import pandas as pd
+import matplotlib.pyplot as plt
 
 
 WORD_RE = re.compile(r"\b[\wáéíóúüñÁÉÍÓÚÜÑ]+\b", re.UNICODE)
+FIGURES_DIR = Path("figures")
+EXPORT_PNG = True
+EXPORT_PDF = True
 
 
 def run(cmd: list, check=True) -> subprocess.CompletedProcess:
@@ -152,6 +157,102 @@ def run_whisperx_runner(experiments_dir: Path, audio_wav: Path, model: str, out_
     subprocess.run(cmd, check=True)
     return out_dir / f"{audio_wav.stem}.json"
 
+def save_figure(name: str):
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+
+    if EXPORT_PDF:
+        plt.savefig(FIGURES_DIR / f"{name}.pdf", bbox_inches="tight")
+
+    if EXPORT_PNG:
+        plt.savefig(FIGURES_DIR / f"{name}.png", dpi=300, bbox_inches="tight")
+
+    plt.close()
+
+
+def build_report_table(res: Dict, label_a: str, label_b: str) -> pd.DataFrame:
+    rows = []
+
+    for label in [label_a, label_b]:
+        audio = res["audio_metrics"][label]
+        asr = res["asr"][label]
+        tstats = asr["transcript_stats"]
+
+        rows.append({
+            "opcion": label,
+            "mean_volume_db": audio["volumedetect"]["mean_volume_db"],
+            "max_volume_db": audio["volumedetect"]["max_volume_db"],
+            "words": tstats["words"],
+            "unique_ratio": tstats["unique_ratio"],
+            "repetition_score": tstats["repetition_score"],
+            "words_per_min": tstats["words_per_min"],
+        })
+
+    return pd.DataFrame(rows)
+
+
+def save_report_outputs(df: pd.DataFrame, out_dir: Path, name: str) -> None:
+    df.to_csv(out_dir / "mic_comparison_table.csv", index=False, encoding="utf-8")
+
+    latex_df = df.rename(columns={
+        "opcion": "Opción",
+        "mean_volume_db": "Vol. medio [dB]",
+        "max_volume_db": "Vol. máx. [dB]",
+        "words": "Palabras",
+        "unique_ratio": "Ratio único",
+        "repetition_score": "Repetición",
+        "words_per_min": "Palabras/min",
+    })
+
+    latex_df.to_latex(
+        out_dir / "mic_comparison_table.tex",
+        index=False,
+        float_format="%.3f",
+        caption="Comparación experimental de configuraciones de captura de audio.",
+        label=f"tab:{name}",
+        escape=True,
+    )
+
+
+def plot_mic_comparison(df: pd.DataFrame, name: str) -> None:
+    plot_df = df.copy()
+    plot_df["mean_volume_db"] = plot_df["mean_volume_db"].abs()
+    plot_df["max_volume_db"] = plot_df["max_volume_db"].abs()
+
+    metrics = [
+        "mean_volume_db",
+        "max_volume_db",
+        "unique_ratio",
+    ]
+
+    titles = {
+        "mean_volume_db": "Nivel medio de señal [dB]",
+        "max_volume_db": "Nivel máximo de señal [dB]",
+        "unique_ratio": "Ratio de palabras únicas",
+    }
+
+    fig, axes = plt.subplots(1, 3, figsize=(13, 4))
+
+    for ax, metric in zip(axes, metrics):
+        bars = ax.bar(plot_df["opcion"], plot_df[metric])
+        ax.set_title(titles[metric])
+        ax.grid(axis="y", alpha=0.3)
+
+        for bar in bars:
+            height = bar.get_height()
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                height,
+                f"{height:.2f}",
+                ha="center",
+                va="bottom",
+                fontsize=9,
+            )
+
+    fig.suptitle("Comparación experimental de configuraciones de captura")
+    fig.tight_layout()
+
+    save_figure(f"{name}_mic_metrics")
+
 
 def main():
     ap = argparse.ArgumentParser(description="Comparar dos posiciones de micrófono (audio+ASR).")
@@ -206,11 +307,6 @@ def main():
     a_tstats = transcript_stats(a_text, a_dur)
     b_tstats = transcript_stats(b_text, b_dur)
 
-    # Score simple (sin ground truth): prioriza estabilidad + diversidad y penaliza repetición
-    # (la idea es detectar el “se raya”)
-    def score(tstats: Dict) -> float:
-        return (tstats["unique_ratio"] * 1.0) - (tstats["repetition_score"] * 2.0)
-
     res = {
         "inputs": {
             "audio_a": str(src_a),
@@ -233,35 +329,63 @@ def main():
                 "json": str(a_json),
                 "meta": a_meta,
                 "transcript_stats": a_tstats,
-                "score": score(a_tstats),
             },
             args.label_b: {
                 "json": str(b_json),
                 "meta": b_meta,
                 "transcript_stats": b_tstats,
-                "score": score(b_tstats),
             },
         }
     }
 
     out_json = out_dir / "mic_comparison_summary.json"
     out_json.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+    report_name = out_dir.name.replace("\\", "_").replace("/", "_")
+
+    report_df = build_report_table(
+        res=res,
+        label_a=args.label_a,
+        label_b=args.label_b,
+    )
+
+    save_report_outputs(
+        df=report_df,
+        out_dir=out_dir,
+        name=report_name,
+    )
+
+    plot_mic_comparison(
+        df=report_df,
+        name=report_name,
+    )
 
     print("\n=== AUDIO (volumedetect) ===")
     print(f"{args.label_a}: mean={a_vol['mean_volume_db']} dB, max={a_vol['max_volume_db']} dB")
     print(f"{args.label_b}: mean={b_vol['mean_volume_db']} dB, max={b_vol['max_volume_db']} dB")
 
-    print("\n=== AUDIO (silence ratio) ===")
-    print(f"{args.label_a}: silence_ratio={a_sil['silence_ratio']:.3f} (threshold {args.silence_db}dB)")
-    print(f"{args.label_b}: silence_ratio={b_sil['silence_ratio']:.3f} (threshold {args.silence_db}dB)")
+    print("\n=== AUDIO (nivel de señal) ===")
+    print(f"{args.label_a}: mean={a_vol['mean_volume_db']} dB, max={a_vol['max_volume_db']} dB")
+    print(f"{args.label_b}: mean={b_vol['mean_volume_db']} dB, max={b_vol['max_volume_db']} dB")
 
-    print("\n=== ASR (text stability) ===")
-    print(f"{args.label_a}: unique_ratio={a_tstats['unique_ratio']:.3f}, repetition_score={a_tstats['repetition_score']:.3f}, score={res['asr'][args.label_a]['score']:.3f}")
-    print(f"{args.label_b}: unique_ratio={b_tstats['unique_ratio']:.3f}, repetition_score={b_tstats['repetition_score']:.3f}, score={res['asr'][args.label_b]['score']:.3f}")
+    print("\n=== ASR (estabilidad textual) ===")
+    print(
+        f"{args.label_a}: "
+        f"unique_ratio={a_tstats['unique_ratio']:.3f}, "
+        f"repetition_score={a_tstats['repetition_score']:.3f}, "
+        f"words={a_tstats['words']}"
+    )
+    print(
+        f"{args.label_b}: "
+        f"unique_ratio={b_tstats['unique_ratio']:.3f}, "
+        f"repetition_score={b_tstats['repetition_score']:.3f}, "
+        f"words={b_tstats['words']}"
+    )
 
-    winner = args.label_a if res["asr"][args.label_a]["score"] >= res["asr"][args.label_b]["score"] else args.label_b
-    print(f"\nGanador sugerido (sin ground truth): {winner}")
     print(f"Resumen guardado en: {out_json}")
+    print(f"- {out_dir / 'mic_comparison_table.csv'}")
+    print(f"- {out_dir / 'mic_comparison_table.tex'}")
+    print(f"- {FIGURES_DIR / f'{report_name}_mic_metrics.png'}")
+    print(f"- {FIGURES_DIR / f'{report_name}_mic_metrics.pdf'}")
 
 
 if __name__ == "__main__":

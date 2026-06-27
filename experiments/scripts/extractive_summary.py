@@ -402,6 +402,94 @@ def load_clinical_queries(path: Path):
 
     return data
 
+def run_hybrid(interventions, top_k, alpha, queries_path):
+    heuristic_items = []
+
+    for item in interventions:
+        item_copy = item.copy()
+        score, features = compute_heuristic_score(item_copy)
+        heuristic_items.append({
+            "id": item["id"],
+            "score": score,
+            "features": features,
+        })
+
+    texts = [item["text"] for item in interventions]
+    queries = load_clinical_queries(Path(queries_path))
+
+    query_names = list(queries.keys())
+    query_texts = [queries[name] for name in query_names]
+
+    all_embeddings = compute_embeddings(texts + query_texts)
+
+    intervention_embeddings = all_embeddings[:len(texts)]
+    query_embeddings = all_embeddings[len(texts):]
+
+    similarity_matrix = intervention_embeddings @ query_embeddings.T
+
+    embedding_scores = []
+    embedding_features = []
+
+    for idx in range(len(interventions)):
+        similarities = {
+            query_names[j]: float(similarity_matrix[idx, j])
+            for j in range(len(query_names))
+        }
+
+        best_query = max(similarities, key=similarities.get)
+        best_score = similarities[best_query]
+
+        embedding_scores.append(best_score)
+        embedding_features.append({
+            "best_query": best_query,
+            "best_query_similarity": best_score,
+            "query_similarities": similarities,
+        })
+
+    heuristic_scores = [item["score"] for item in heuristic_items]
+
+    heuristic_norm = minmax_normalize(heuristic_scores)
+    embedding_norm = minmax_normalize(embedding_scores)
+
+    scored = []
+
+    for idx, item in enumerate(interventions):
+        item = item.copy()
+
+        final_score = (
+            (1.0 - alpha) * heuristic_norm[idx]
+            + alpha * embedding_norm[idx]
+        )
+
+        item["score"] = float(final_score)
+        item["summary_method"] = "hybrid"
+        item["features"] = {
+            "alpha": alpha,
+            "heuristic_score_raw": heuristic_scores[idx],
+            "heuristic_score_norm": heuristic_norm[idx],
+            "embedding_score_raw": embedding_scores[idx],
+            "embedding_score_norm": embedding_norm[idx],
+            "heuristic_features": heuristic_items[idx]["features"],
+            "embedding_features": embedding_features[idx],
+        }
+
+        scored.append(item)
+
+    return select_top_interventions(scored, top_k)
+
+
+def minmax_normalize(values):
+    min_v = min(values)
+    max_v = max(values)
+
+    if max_v == min_v:
+        return [0.0 for _ in values]
+
+    return [
+        (value - min_v) / (max_v - min_v)
+        for value in values
+    ]
+
 
 
 
@@ -435,6 +523,7 @@ def main():
             "embedding_centroid",
             "embedding_textrank",
             "embedding_queries",
+            "hybrid",
         ],
         default="none",
         help="Método de resumen extractivo.",
@@ -449,6 +538,12 @@ def main():
         "--queries",
         default="resources/clinical_queries_es.json",
         help="Archivo JSON con queries clínicas para métodos basados en embeddings.",
+    )
+    parser.add_argument(
+        "--alpha",
+        type=float,
+        default=0.5,
+        help="Peso del componente semántico en el método híbrido.",
     )
     parser.add_argument(
         "--out_dir",
@@ -499,6 +594,13 @@ def main():
         interventions = run_embedding_queries(
             interventions=interventions,
             top_k=args.top_k,
+            queries_path=args.queries,
+        )
+    elif args.method == "hybrid":
+        interventions = run_hybrid(
+            interventions=interventions,
+            top_k=args.top_k,
+            alpha=args.alpha,
             queries_path=args.queries,
         )
 

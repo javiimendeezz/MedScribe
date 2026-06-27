@@ -92,7 +92,7 @@ def load_summary_reference(path: Path):
     ]
 
 
-def save_normalized_interventions(interventions, out_path: Path, source: str, speaker: str, method: str, top_k: int):
+def save_normalized_interventions(interventions, out_path,source, speaker,method,top_k,top_k_mode,summary_ratio,min_k,max_k,):
     output = {
         "metadata": {
             "source": source,
@@ -101,6 +101,10 @@ def save_normalized_interventions(interventions, out_path: Path, source: str, sp
             "summary_type": "extractive",
             "summary_method": method,
             "top_k": top_k,
+            "top_k_mode": top_k_mode,
+            "summary_ratio": summary_ratio,
+            "min_k": min_k,
+            "max_k": max_k,
         },
         "interventions": interventions,
     }
@@ -491,6 +495,16 @@ def minmax_normalize(values):
     ]
 
 
+def resolve_top_k(n_interventions, args):
+    if args.top_k_mode == "fixed":
+        return args.top_k
+
+    top_k = round(args.summary_ratio * n_interventions)
+    top_k = max(args.min_k, top_k)
+    top_k = min(args.max_k, top_k)
+    top_k = min(top_k, n_interventions)
+
+    return top_k
 
 
 def main():
@@ -535,6 +549,30 @@ def main():
         help="Número de intervenciones seleccionadas por el método.",
     )
     parser.add_argument(
+        "--top_k_mode",
+        choices=["fixed", "ratio"],
+        default="fixed",
+        help="Modo de selección del número de intervenciones.",
+    )
+    parser.add_argument(
+        "--summary_ratio",
+        type=float,
+        default=0.16,
+        help="Proporción de intervenciones seleccionadas si top_k_mode=ratio.",
+    )
+    parser.add_argument(
+        "--min_k",
+        type=int,
+        default=5,
+        help="Número mínimo de intervenciones si top_k_mode=ratio.",
+    )
+    parser.add_argument(
+        "--max_k",
+        type=int,
+        default=25,
+        help="Número máximo de intervenciones si top_k_mode=ratio.",
+    )
+    parser.add_argument(
         "--queries",
         default="resources/clinical_queries_es.json",
         help="Archivo JSON con queries clínicas para métodos basados en embeddings.",
@@ -562,44 +600,45 @@ def main():
 
     if args.source == "gt":
         interventions = load_summary_reference(input_path)
+        effective_top_k = resolve_top_k(len(interventions), args)
     else:
         raise ValueError(f"Fuente no soportada: {args.source}")
 
     if args.method == "heuristic":
         interventions = run_heuristic(
             interventions=interventions,
-            top_k=args.top_k,
+            top_k=effective_top_k,
         )
     elif args.method == "tfidf":
         interventions = run_tfidf(
             interventions=interventions,
-            top_k=args.top_k,
+            top_k=effective_top_k,
         )
     elif args.method == "textrank":
         interventions = run_textrank(
             interventions=interventions,
-            top_k=args.top_k,
+            top_k=effective_top_k,
         )
     elif args.method == "embedding_centroid":
         interventions = run_embedding_centroid(
             interventions=interventions,
-            top_k=args.top_k,
+            top_k=effective_top_k,
         )
     elif args.method == "embedding_textrank":
         interventions = run_embedding_textrank(
             interventions=interventions,
-            top_k=args.top_k,
+            top_k=effective_top_k,
         )
     elif args.method == "embedding_queries":
         interventions = run_embedding_queries(
             interventions=interventions,
-            top_k=args.top_k,
+            top_k=effective_top_k,
             queries_path=args.queries,
         )
     elif args.method == "hybrid":
         interventions = run_hybrid(
             interventions=interventions,
-            top_k=args.top_k,
+            top_k=effective_top_k,
             alpha=args.alpha,
             queries_path=args.queries,
         )
@@ -610,7 +649,11 @@ def main():
         source=args.source,
         speaker=args.speaker,
         method=args.method,
-        top_k=args.top_k,
+        top_k=effective_top_k,
+        top_k_mode=args.top_k_mode,
+        summary_ratio=args.summary_ratio,
+        min_k=args.min_k,
+        max_k=args.max_k,
     )
 
     selected = [

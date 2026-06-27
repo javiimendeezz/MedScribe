@@ -2,6 +2,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 WORD_RE = re.compile(r"\b[\wáéíóúüñÁÉÍÓÚÜÑ]+\b", re.UNICODE)
 
@@ -210,6 +211,42 @@ def run_heuristic(interventions, top_k):
     return select_top_interventions(scored, top_k)
 
 
+def run_tfidf(interventions, top_k):
+    texts = [item["text"] for item in interventions]
+
+    vectorizer = TfidfVectorizer(
+        lowercase=True,
+        token_pattern=r"(?u)\b[\wáéíóúüñÁÉÍÓÚÜÑ]{2,}\b",
+        stop_words=None,
+    )
+
+    tfidf_matrix = vectorizer.fit_transform(texts)
+
+    scored = []
+
+    for idx, item in enumerate(interventions):
+        item = item.copy()
+
+        row = tfidf_matrix[idx]
+        score = float(row.sum())
+        nonzero_terms = int(row.count_nonzero())
+        max_tfidf = float(row.max()) if nonzero_terms > 0 else 0.0
+        mean_tfidf = score / nonzero_terms if nonzero_terms > 0 else 0.0
+
+        item["score"] = score
+        item["summary_method"] = "tfidf"
+        item["features"] = {
+            "tfidf_score": score,
+            "nonzero_terms": nonzero_terms,
+            "max_tfidf": max_tfidf,
+            "mean_tfidf": mean_tfidf,
+        }
+
+        scored.append(item)
+
+    return select_top_interventions(scored, top_k)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Prepara intervenciones normalizadas para resumen extractivo."
@@ -232,7 +269,7 @@ def main():
     )
     parser.add_argument(
         "--method",
-        choices=["none", "heuristic"],
+        choices=["none", "heuristic", "tfidf"],
         default="none",
         help="Método de resumen extractivo.",
     )
@@ -264,6 +301,11 @@ def main():
 
     if args.method == "heuristic":
         interventions = run_heuristic(
+            interventions=interventions,
+            top_k=args.top_k,
+        )
+    elif args.method == "tfidf":
+        interventions = run_tfidf(
             interventions=interventions,
             top_k=args.top_k,
         )

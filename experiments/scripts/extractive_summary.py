@@ -15,7 +15,17 @@ def load_summary_reference(path: Path):
             "end": item["end"],
             "speaker": item["speaker"],
             "text": item["text"],
-            "selected_reference": item.get("selected", False),
+
+            # Gold standard
+            "reference_selected": item.get("selected", False),
+
+            # Predicción del resumidor
+            "score": None,
+            "selected": False,
+            "summary_method": None,
+
+            # Información adicional específica del algoritmo
+            "features": {},
         }
         for item in interventions
     ]
@@ -83,7 +93,10 @@ def main():
         speaker=args.speaker,
     )
 
-    selected = [i for i in interventions if i["selected_reference"]]
+    selected = [
+    i for i in interventions
+    if i["reference_selected"]
+    ]
 
     print("\n=== INTERVENCIONES NORMALIZADAS ===")
     print(f"Fuente: {args.source}")

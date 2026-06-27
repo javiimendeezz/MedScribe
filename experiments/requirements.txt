@@ -8,6 +8,11 @@ vosk==0.3.45
 
 soundfile==0.13.1
 
+numpy==2.3.2
 pandas==3.0.0
 matplotlib==3.10.8
+scikit-learn==1.7.1
+networkx==3.5
+
 jiwer==4.0.0
+sentence-transformers==5.6.0

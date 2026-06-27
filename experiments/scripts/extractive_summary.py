@@ -3,6 +3,12 @@ import json
 from pathlib import Path
 import re
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+import networkx as nx
+import numpy as np
+from sentence_transformers import SentenceTransformer
+
+DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 WORD_RE = re.compile(r"\b[\wáéíóúüñÁÉÍÓÚÜÑ]+\b", re.UNICODE)
 
@@ -246,6 +252,158 @@ def run_tfidf(interventions, top_k):
 
     return select_top_interventions(scored, top_k)
 
+def run_textrank(interventions, top_k):
+    texts = [item["text"] for item in interventions]
+
+    vectorizer = TfidfVectorizer(
+        lowercase=True,
+        token_pattern=r"(?u)\b[\wáéíóúüñÁÉÍÓÚÜÑ]{2,}\b",
+        stop_words=None,
+    )
+
+    tfidf_matrix = vectorizer.fit_transform(texts)
+    similarity_matrix = cosine_similarity(tfidf_matrix)
+
+    graph = nx.from_numpy_array(similarity_matrix)
+
+    pagerank_scores = nx.pagerank(graph, weight="weight")
+
+    scored = []
+
+    for idx, item in enumerate(interventions):
+        item = item.copy()
+
+        score = float(pagerank_scores[idx])
+
+        item["score"] = score
+        item["summary_method"] = "textrank"
+        item["features"] = {
+            "pagerank_score": score,
+            "mean_similarity": float(similarity_matrix[idx].mean()),
+            "max_similarity": float(similarity_matrix[idx].max()),
+        }
+
+        scored.append(item)
+
+    return select_top_interventions(scored, top_k)
+
+def compute_embeddings(texts, model_name=DEFAULT_EMBEDDING_MODEL):
+    model = SentenceTransformer(model_name)
+    return model.encode(
+        texts,
+        convert_to_numpy=True,
+        normalize_embeddings=True,
+        show_progress_bar=True,
+    )
+
+def run_embedding_centroid(interventions, top_k):
+    texts = [item["text"] for item in interventions]
+    embeddings = compute_embeddings(texts)
+
+    centroid = embeddings.mean(axis=0)
+    centroid = centroid / np.linalg.norm(centroid)
+
+    similarities = embeddings @ centroid
+
+    scored = []
+
+    for idx, item in enumerate(interventions):
+        item = item.copy()
+        score = float(similarities[idx])
+
+        item["score"] = score
+        item["summary_method"] = "embedding_centroid"
+        item["features"] = {
+            "embedding_model": DEFAULT_EMBEDDING_MODEL,
+            "centroid_similarity": score,
+        }
+
+        scored.append(item)
+
+    return select_top_interventions(scored, top_k)
+
+
+def run_embedding_textrank(interventions, top_k):
+    texts = [item["text"] for item in interventions]
+    embeddings = compute_embeddings(texts)
+
+    similarity_matrix = embeddings @ embeddings.T
+    np.fill_diagonal(similarity_matrix, 0.0)
+
+    graph = nx.from_numpy_array(similarity_matrix)
+    pagerank_scores = nx.pagerank(graph, weight="weight")
+
+    scored = []
+
+    for idx, item in enumerate(interventions):
+        item = item.copy()
+        score = float(pagerank_scores[idx])
+
+        item["score"] = score
+        item["summary_method"] = "embedding_textrank"
+        item["features"] = {
+            "embedding_model": DEFAULT_EMBEDDING_MODEL,
+            "pagerank_score": score,
+            "mean_similarity": float(similarity_matrix[idx].mean()),
+            "max_similarity": float(similarity_matrix[idx].max()),
+        }
+
+        scored.append(item)
+
+    return select_top_interventions(scored, top_k)
+
+def run_embedding_queries(interventions, top_k, queries_path):
+    texts = [item["text"] for item in interventions]
+    queries = load_clinical_queries(Path(queries_path))
+
+    query_names = list(queries.keys())
+    query_texts = [queries[name] for name in query_names]
+
+    all_texts = texts + query_texts
+    all_embeddings = compute_embeddings(all_texts)
+
+    intervention_embeddings = all_embeddings[:len(texts)]
+    query_embeddings = all_embeddings[len(texts):]
+
+    similarity_matrix = intervention_embeddings @ query_embeddings.T
+
+    scored = []
+
+    for idx, item in enumerate(interventions):
+        item = item.copy()
+
+        similarities = {
+            query_names[j]: float(similarity_matrix[idx, j])
+            for j in range(len(query_names))
+        }
+
+        best_query = max(similarities, key=similarities.get)
+        score = similarities[best_query]
+
+        item["score"] = score
+        item["summary_method"] = "embedding_queries"
+        item["features"] = {
+            "embedding_model": DEFAULT_EMBEDDING_MODEL,
+            "queries_path": str(queries_path),
+            "best_query": best_query,
+            "best_query_similarity": score,
+            "query_similarities": similarities,
+        }
+
+        scored.append(item)
+
+    return select_top_interventions(scored, top_k)
+
+def load_clinical_queries(path: Path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+
+    if not isinstance(data, dict) or not data:
+        raise ValueError(f"El archivo de queries clínicas no es válido: {path}")
+
+    return data
+
+
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -269,7 +427,15 @@ def main():
     )
     parser.add_argument(
         "--method",
-        choices=["none", "heuristic", "tfidf"],
+        choices=[
+            "none",
+            "heuristic",
+            "tfidf",
+            "textrank",
+            "embedding_centroid",
+            "embedding_textrank",
+            "embedding_queries",
+        ],
         default="none",
         help="Método de resumen extractivo.",
     )
@@ -278,6 +444,11 @@ def main():
         type=int,
         default=19,
         help="Número de intervenciones seleccionadas por el método.",
+    )
+    parser.add_argument(
+        "--queries",
+        default="resources/clinical_queries_es.json",
+        help="Archivo JSON con queries clínicas para métodos basados en embeddings.",
     )
     parser.add_argument(
         "--out_dir",
@@ -308,6 +479,27 @@ def main():
         interventions = run_tfidf(
             interventions=interventions,
             top_k=args.top_k,
+        )
+    elif args.method == "textrank":
+        interventions = run_textrank(
+            interventions=interventions,
+            top_k=args.top_k,
+        )
+    elif args.method == "embedding_centroid":
+        interventions = run_embedding_centroid(
+            interventions=interventions,
+            top_k=args.top_k,
+        )
+    elif args.method == "embedding_textrank":
+        interventions = run_embedding_textrank(
+            interventions=interventions,
+            top_k=args.top_k,
+        )
+    elif args.method == "embedding_queries":
+        interventions = run_embedding_queries(
+            interventions=interventions,
+            top_k=args.top_k,
+            queries_path=args.queries,
         )
 
     save_normalized_interventions(

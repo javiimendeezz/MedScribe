@@ -1,0 +1,956 @@
+{
+  "metadata": {
+    "source": "ground_truth\\consulta1_groundtruth.tsv",
+    "speaker": "PACIENTE",
+    "created_by": "manual_annotation",
+    "summary_type": "extractive",
+    "version": 1,
+    "instructions": "Marcar selected=true únicamente en las intervenciones literales del paciente que deban formar parte del resumen de referencia."
+  },
+  "interventions": [
+    {
+      "id": 1,
+      "selected": false,
+      "start": 4.189339,
+      "end": 4.936409,
+      "speaker": "PACIENTE",
+      "text": "[Inaudible]"
+    },
+    {
+      "id": 2,
+      "selected": false,
+      "start": 12.319473,
+      "end": 12.672895,
+      "speaker": "PACIENTE",
+      "text": "Bueno"
+    },
+    {
+      "id": 3,
+      "selected": false,
+      "start": 13.109644,
+      "end": 14.182839,
+      "speaker": "PACIENTE",
+      "text": "Pues el que me pegué"
+    },
+    {
+      "id": 4,
+      "selected": false,
+      "start": 15.234483,
+      "end": 17.175429,
+      "speaker": "PACIENTE",
+      "text": "Ahora he estao de vacacione"
+    },
+    {
+      "id": 5,
+      "selected": false,
+      "start": 17.627981,
+      "end": 18.251497,
+      "speaker": "PACIENTE",
+      "text": "Y en la manga"
+    },
+    {
+      "id": 6,
+      "selected": false,
+      "start": 18.696866,
+      "end": 20.435241,
+      "speaker": "PACIENTE",
+      "text": "Del mar menor que hemos estao me he pegao otro"
+    },
+    {
+      "id": 7,
+      "selected": false,
+      "start": 23.659136,
+      "end": 24.437812,
+      "speaker": "PACIENTE",
+      "text": "Yo no lo sé"
+    },
+    {
+      "id": 8,
+      "selected": false,
+      "start": 25.124542,
+      "end": 25.914713,
+      "speaker": "PACIENTE",
+      "text": "Porque yo"
+    },
+    {
+      "id": 9,
+      "selected": false,
+      "start": 26.345715,
+      "end": 27.385866,
+      "speaker": "PACIENTE",
+      "text": "Para mi echo el pie bien"
+    },
+    {
+      "id": 10,
+      "selected": true,
+      "start": 28.885753,
+      "end": 33.848022,
+      "speaker": "PACIENTE",
+      "text": "La otra vez fue en un bordillo y esta vez ha zio en otro bordillo un poquillo mah alto y el otro que eche po no lo eche bien"
+    },
+    {
+      "id": 11,
+      "selected": false,
+      "start": 34.189951,
+      "end": 35.982919,
+      "speaker": "PACIENTE",
+      "text": "Yo no sé o no apoyé bien"
+    },
+    {
+      "id": 12,
+      "selected": true,
+      "start": 36.790329,
+      "end": 39.333241,
+      "speaker": "PACIENTE",
+      "text": "Que acabo en el suelo, la otra vez fui yo que un bordillo"
+    },
+    {
+      "id": 13,
+      "selected": true,
+      "start": 41.743979,
+      "end": 46.3988,
+      "speaker": "PACIENTE",
+      "text": "No se, yo tengo el oido este lo tengo mal que me ha dicho el médico pero"
+    },
+    {
+      "id": 14,
+      "selected": false,
+      "start": 49.19744,
+      "end": 50.295058,
+      "speaker": "PACIENTE",
+      "text": "Por después del golpe"
+    },
+    {
+      "id": 15,
+      "selected": false,
+      "start": 53.432753,
+      "end": 53.582167,
+      "speaker": "PACIENTE",
+      "text": "Si"
+    },
+    {
+      "id": 16,
+      "selected": false,
+      "start": 58.524323,
+      "end": 58.805911,
+      "speaker": "PACIENTE",
+      "text": "Si"
+    },
+    {
+      "id": 17,
+      "selected": false,
+      "start": 59.610448,
+      "end": 59.788595,
+      "speaker": "PACIENTE",
+      "text": "Si"
+    },
+    {
+      "id": 18,
+      "selected": false,
+      "start": 60.317291,
+      "end": 64.575591,
+      "speaker": "PACIENTE",
+      "text": "Me mandó el hombre un mi tratamiento fue muy amable mas amable"
+    },
+    {
+      "id": 19,
+      "selected": false,
+      "start": 67.632831,
+      "end": 71.741717,
+      "speaker": "PACIENTE",
+      "text": "Ah mira que gracioso es que es muy amable fue muy amable me miró muy bien"
+    },
+    {
+      "id": 20,
+      "selected": false,
+      "start": 72.138239,
+      "end": 73.23011,
+      "speaker": "PACIENTE",
+      "text": "Y me dijo que tenía"
+    },
+    {
+      "id": 21,
+      "selected": true,
+      "start": 73.988674,
+      "end": 75.885083,
+      "speaker": "PACIENTE",
+      "text": "Mocos detrás del tímpano"
+    },
+    {
+      "id": 22,
+      "selected": true,
+      "start": 78.333174,
+      "end": 87.912911,
+      "speaker": "PACIENTE",
+      "text": "Me ha mandado un tratamiento pero no me dio seguridad de que dice mmm le voy a mandar un tratamiento a ver si la mejora y me mandó un poquito de cortisona para que no se me infectase"
+    },
+    {
+      "id": 23,
+      "selected": true,
+      "start": 89.01053,
+      "end": 96.93522,
+      "speaker": "PACIENTE",
+      "text": "Pero me dijo que lo más seguro es que me tengan que hacer una pequeña operación para [inaudible] para poder el moco porque a mi no se me quita lo que tengo"
+    },
+    {
+      "id": 24,
+      "selected": false,
+      "start": 97.303008,
+      "end": 98.187999,
+      "speaker": "PACIENTE",
+      "text": "También pienso"
+    },
+    {
+      "id": 25,
+      "selected": false,
+      "start": 99.187923,
+      "end": 100.802744,
+      "speaker": "PACIENTE",
+      "text": "este segundo porrazo yo"
+    },
+    {
+      "id": 26,
+      "selected": true,
+      "start": 104.417414,
+      "end": 108.307925,
+      "speaker": "PACIENTE",
+      "text": "Tengo inestabilidad doctora pero doctora tengo inestabiliad por que tambiñen tengo"
+    },
+    {
+      "id": 27,
+      "selected": true,
+      "start": 109.503237,
+      "end": 111.842142,
+      "speaker": "PACIENTE",
+      "text": "Las manos dormidas dormidas dormidas"
+    },
+    {
+      "id": 28,
+      "selected": true,
+      "start": 112.669665,
+      "end": 115.376358,
+      "speaker": "PACIENTE",
+      "text": "Que a veces se me cae la [inaudible] el cuchillo"
+    },
+    {
+      "id": 29,
+      "selected": false,
+      "start": 116.772804,
+      "end": 117.565848,
+      "speaker": "PACIENTE",
+      "text": "No me [inaudible]"
+    },
+    {
+      "id": 30,
+      "selected": true,
+      "start": 119.341576,
+      "end": 121.5598,
+      "speaker": "PACIENTE",
+      "text": "Mucho mucho dormimiento en las mano y los pies"
+    },
+    {
+      "id": 31,
+      "selected": true,
+      "start": 122.019535,
+      "end": 124.726228,
+      "speaker": "PACIENTE",
+      "text": "Voy que parece que voy flotando yo a veces no apoyo"
+    },
+    {
+      "id": 32,
+      "selected": false,
+      "start": 124.674507,
+      "end": 127.375453,
+      "speaker": "PACIENTE",
+      "text": "[inaudible] no apoyo los pies si los voy apoyando"
+    },
+    {
+      "id": 33,
+      "selected": false,
+      "start": 127.840935,
+      "end": 128.105283,
+      "speaker": "PACIENTE",
+      "text": "Pero"
+    },
+    {
+      "id": 34,
+      "selected": false,
+      "start": 132.007288,
+      "end": 134.242751,
+      "speaker": "PACIENTE",
+      "text": "eso es yo creo que con"
+    },
+    {
+      "id": 35,
+      "selected": true,
+      "start": 135.851825,
+      "end": 139.725097,
+      "speaker": "PACIENTE",
+      "text": "Y me caigo pero que me caigo más facil y todo el rato mis niños me [inaudible]"
+    },
+    {
+      "id": 36,
+      "selected": false,
+      "start": 141.805399,
+      "end": 142.805324,
+      "speaker": "PACIENTE",
+      "text": "El dieciseis"
+    },
+    {
+      "id": 37,
+      "selected": false,
+      "start": 143.362753,
+      "end": 144.575306,
+      "speaker": "PACIENTE",
+      "text": "Vuelvo al otorrino"
+    },
+    {
+      "id": 38,
+      "selected": false,
+      "start": 145.425816,
+      "end": 153.183852,
+      "speaker": "PACIENTE",
+      "text": "Vamos el otorrino que me vio en urgencias porque este me vio con mi marido después es que a mi me vió primero un otorrino en urgencias que yo vine"
+    },
+    {
+      "id": 39,
+      "selected": false,
+      "start": 154.528578,
+      "end": 155.643437,
+      "speaker": "PACIENTE",
+      "text": "Me dijo que del golpe"
+    },
+    {
+      "id": 40,
+      "selected": false,
+      "start": 155.999731,
+      "end": 156.43648,
+      "speaker": "PACIENTE",
+      "text": "mmh"
+    },
+    {
+      "id": 41,
+      "selected": false,
+      "start": 157.367444,
+      "end": 157.723739,
+      "speaker": "PACIENTE",
+      "text": "Bueno"
+    },
+    {
+      "id": 42,
+      "selected": false,
+      "start": 158.091528,
+      "end": 160.099997,
+      "speaker": "PACIENTE",
+      "text": "Pero que tenía mocos también me dijo lo mismo"
+    },
+    {
+      "id": 43,
+      "selected": false,
+      "start": 160.401698,
+      "end": 163.792247,
+      "speaker": "PACIENTE",
+      "text": "Y ya este hombre el día que fui con mi marido se lo dije  hombre ya me"
+    },
+    {
+      "id": 44,
+      "selected": false,
+      "start": 164.010622,
+      "end": 171.193988,
+      "speaker": "PACIENTE",
+      "text": "Me revisó mejor que el verá no es que en urgencias fuesen malos a mi me revisaron muy bien y yo no tengo nada que decir"
+    },
+    {
+      "id": 45,
+      "selected": false,
+      "start": 171.481323,
+      "end": 172.331833,
+      "speaker": "PACIENTE",
+      "text": "Voy a reclamarlo"
+    },
+    {
+      "id": 46,
+      "selected": false,
+      "start": 176.532666,
+      "end": 176.730927,
+      "speaker": "PACIENTE",
+      "text": "Si"
+    },
+    {
+      "id": 47,
+      "selected": false,
+      "start": 180.95762,
+      "end": 181.247828,
+      "speaker": "PACIENTE",
+      "text": "ajá"
+    },
+    {
+      "id": 48,
+      "selected": false,
+      "start": 185.540607,
+      "end": 185.727375,
+      "speaker": "PACIENTE",
+      "text": "Si"
+    },
+    {
+      "id": 49,
+      "selected": false,
+      "start": 186.000343,
+      "end": 187.43127,
+      "speaker": "PACIENTE",
+      "text": "El veintidós de mayo estoy aquí"
+    },
+    {
+      "id": 50,
+      "selected": false,
+      "start": 187.776071,
+      "end": 188.543255,
+      "speaker": "PACIENTE",
+      "text": "Que me voy otra vez"
+    },
+    {
+      "id": 51,
+      "selected": false,
+      "start": 189.00299,
+      "end": 191.384994,
+      "speaker": "PACIENTE",
+      "text": "Ahora me voy a roquetas ocho días el día diez de mayo"
+    },
+    {
+      "id": 52,
+      "selected": false,
+      "start": 191.81887,
+      "end": 192.473993,
+      "speaker": "PACIENTE",
+      "text": "A Roquetas"
+    },
+    {
+      "id": 53,
+      "selected": false,
+      "start": 193.761252,
+      "end": 195.881782,
+      "speaker": "PACIENTE",
+      "text": "Yo yo voy a aprovechar lo que me"
+    },
+    {
+      "id": 54,
+      "selected": false,
+      "start": 196.387491,
+      "end": 197.927604,
+      "speaker": "PACIENTE",
+      "text": "Si me caigo pues que me he caido"
+    },
+    {
+      "id": 55,
+      "selected": false,
+      "start": 198.255166,
+      "end": 198.634448,
+      "speaker": "PACIENTE",
+      "text": "[risa]"
+    },
+    {
+      "id": 56,
+      "selected": false,
+      "start": 200.979099,
+      "end": 201.381367,
+      "speaker": "PACIENTE",
+      "text": "¿Verdad?"
+    },
+    {
+      "id": 57,
+      "selected": false,
+      "start": 201.96753,
+      "end": 202.81804,
+      "speaker": "PACIENTE",
+      "text": "[risas]"
+    },
+    {
+      "id": 58,
+      "selected": false,
+      "start": 206.840726,
+      "end": 208.834828,
+      "speaker": "PACIENTE",
+      "text": "si si si eco cardio hace falta"
+    },
+    {
+      "id": 59,
+      "selected": false,
+      "start": 210.260008,
+      "end": 210.599063,
+      "speaker": "PACIENTE",
+      "text": "No"
+    },
+    {
+      "id": 60,
+      "selected": false,
+      "start": 211.116265,
+      "end": 212.512712,
+      "speaker": "PACIENTE",
+      "text": "Porque traigo otro bolso nuevo"
+    },
+    {
+      "id": 61,
+      "selected": false,
+      "start": 213.811464,
+      "end": 215.294111,
+      "speaker": "PACIENTE",
+      "text": "Como [inaudible] de bolso"
+    },
+    {
+      "id": 62,
+      "selected": false,
+      "start": 216.087155,
+      "end": 216.535397,
+      "speaker": "PACIENTE",
+      "text": "Malo"
+    },
+    {
+      "id": 63,
+      "selected": false,
+      "start": 220.661522,
+      "end": 221.615474,
+      "speaker": "PACIENTE",
+      "text": "Ay ayudeme"
+    },
+    {
+      "id": 64,
+      "selected": true,
+      "start": 222.609651,
+      "end": 225.781826,
+      "speaker": "PACIENTE",
+      "text": "Ayudeme por favor el brazo el brazo que no puedo ni para arriba"
+    },
+    {
+      "id": 65,
+      "selected": true,
+      "start": 226.528896,
+      "end": 228.080503,
+      "speaker": "PACIENTE",
+      "text": "Ni detras también me tienen que ayudar"
+    },
+    {
+      "id": 66,
+      "selected": false,
+      "start": 232.275589,
+      "end": 235.815552,
+      "speaker": "PACIENTE",
+      "text": "Mi marido está bien lo que pasa es que no hay aparcamiento ha estado dando vueltas el pobre"
+    },
+    {
+      "id": 67,
+      "selected": false,
+      "start": 236.304021,
+      "end": 237.148785,
+      "speaker": "PACIENTE",
+      "text": "Por eso no ha subido"
+    },
+    {
+      "id": 68,
+      "selected": true,
+      "start": 241.751886,
+      "end": 245.194155,
+      "speaker": "PACIENTE",
+      "text": "Toda esa parte la tengo muy dolorida pero es del golpetazo que di"
+    },
+    {
+      "id": 69,
+      "selected": false,
+      "start": 246.268787,
+      "end": 247.136538,
+      "speaker": "PACIENTE",
+      "text": "Esque di un golpe"
+    },
+    {
+      "id": 70,
+      "selected": false,
+      "start": 247.5503,
+      "end": 249.222587,
+      "speaker": "PACIENTE",
+      "text": "Madre mia, a todo lo largo así"
+    },
+    {
+      "id": 71,
+      "selected": false,
+      "start": 250.820168,
+      "end": 251.756879,
+      "speaker": "PACIENTE",
+      "text": "Pero esta vez la medí"
+    },
+    {
+      "id": 72,
+      "selected": true,
+      "start": 252.498202,
+      "end": 255.549696,
+      "speaker": "PACIENTE",
+      "text": "Aqui aqui me di en todo esto todo esto y esto esto es lo que más me duele"
+    },
+    {
+      "id": 73,
+      "selected": false,
+      "start": 258.239149,
+      "end": 260.296465,
+      "speaker": "PACIENTE",
+      "text": "Calla calla que yo cuando me levante"
+    },
+    {
+      "id": 74,
+      "selected": false,
+      "start": 262.0607,
+      "end": 270.876127,
+      "speaker": "PACIENTE",
+      "text": "Y yo nada mas que hacía Dani que no tengo nada que no tengo nada llevo ganar de echar lagrimones y [inaudible] que no tengo nada Dani porque Dani se descompone Dani se descompone"
+    },
+    {
+      "id": 75,
+      "selected": false,
+      "start": 272.26108,
+      "end": 275.881497,
+      "speaker": "PACIENTE",
+      "text": "Y gracias a dios digo el brazo lo muevo yo mucho"
+    },
+    {
+      "id": 76,
+      "selected": false,
+      "start": 286.317491,
+      "end": 287.593257,
+      "speaker": "PACIENTE",
+      "text": "El pecho lo deja echo un..."
+    },
+    {
+      "id": 77,
+      "selected": false,
+      "start": 294.460556,
+      "end": 294.66169,
+      "speaker": "PACIENTE",
+      "text": "Si"
+    },
+    {
+      "id": 78,
+      "selected": false,
+      "start": 295.023731,
+      "end": 295.765055,
+      "speaker": "PACIENTE",
+      "text": "Si, está bien"
+    },
+    {
+      "id": 79,
+      "selected": false,
+      "start": 361.94972,
+      "end": 362.260041,
+      "speaker": "PACIENTE",
+      "text": "No"
+    },
+    {
+      "id": 80,
+      "selected": false,
+      "start": 364.943747,
+      "end": 368.495203,
+      "speaker": "PACIENTE",
+      "text": "Aqui... pero... bueno el día antes de venir si, la vez anterior"
+    },
+    {
+      "id": 81,
+      "selected": false,
+      "start": 369.656035,
+      "end": 370.696187,
+      "speaker": "PACIENTE",
+      "text": "Eso, eso"
+    },
+    {
+      "id": 82,
+      "selected": false,
+      "start": 371.247869,
+      "end": 371.684618,
+      "speaker": "PACIENTE",
+      "text": "Hace un mes"
+    },
+    {
+      "id": 83,
+      "selected": false,
+      "start": 374.109722,
+      "end": 374.810819,
+      "speaker": "PACIENTE",
+      "text": "¿Cómo está?"
+    },
+    {
+      "id": 84,
+      "selected": false,
+      "start": 378.195621,
+      "end": 378.517436,
+      "speaker": "PACIENTE",
+      "text": "¿Si?"
+    },
+    {
+      "id": 85,
+      "selected": false,
+      "start": 383.206737,
+      "end": 383.856114,
+      "speaker": "PACIENTE",
+      "text": "Normal, ¿no?"
+    },
+    {
+      "id": 86,
+      "selected": false,
+      "start": 385.683562,
+      "end": 386.252485,
+      "speaker": "PACIENTE",
+      "text": "ahhh"
+    },
+    {
+      "id": 87,
+      "selected": false,
+      "start": 387.148969,
+      "end": 388.03396,
+      "speaker": "PACIENTE",
+      "text": "Hola niña"
+    },
+    {
+      "id": 88,
+      "selected": false,
+      "start": 391.75207,
+      "end": 393.26345,
+      "speaker": "PACIENTE",
+      "text": "Eh 661"
+    },
+    {
+      "id": 89,
+      "selected": false,
+      "start": 394.182921,
+      "end": 395.320767,
+      "speaker": "PACIENTE",
+      "text": "58"
+    },
+    {
+      "id": 90,
+      "selected": false,
+      "start": 396.09657,
+      "end": 396.803413,
+      "speaker": "PACIENTE",
+      "text": "80"
+    },
+    {
+      "id": 91,
+      "selected": false,
+      "start": 397.550483,
+      "end": 398.653849,
+      "speaker": "PACIENTE",
+      "text": "56"
+    },
+    {
+      "id": 92,
+      "selected": false,
+      "start": 399.820427,
+      "end": 403.320163,
+      "speaker": "PACIENTE",
+      "text": "Nuria, todos estos ca... cambios de coloración"
+    },
+    {
+      "id": 93,
+      "selected": false,
+      "start": 422.358958,
+      "end": 425.985121,
+      "speaker": "PACIENTE",
+      "text": "A veces tengo mas de esto y otras veces menos, según"
+    },
+    {
+      "id": 94,
+      "selected": false,
+      "start": 522.029603,
+      "end": 525.052364,
+      "speaker": "PACIENTE",
+      "text": "Ay tengo una... Tengo tambien..."
+    },
+    {
+      "id": 95,
+      "selected": false,
+      "start": 525.546579,
+      "end": 527.052213,
+      "speaker": "PACIENTE",
+      "text": "Una mamografía por ahí"
+    },
+    {
+      "id": 96,
+      "selected": false,
+      "start": 528.971608,
+      "end": 529.546278,
+      "speaker": "PACIENTE",
+      "text": "Ayy"
+    },
+    {
+      "id": 97,
+      "selected": false,
+      "start": 532.557545,
+      "end": 534.695315,
+      "speaker": "PACIENTE",
+      "text": "Ay que bien, que bien, bueno"
+    },
+    {
+      "id": 98,
+      "selected": true,
+      "start": 537.085939,
+      "end": 541.430439,
+      "speaker": "PACIENTE",
+      "text": "Me asfixio... No me asfixio, me canso mucho andando, ¿pero es normal, no?"
+    },
+    {
+      "id": 99,
+      "selected": false,
+      "start": 548.004656,
+      "end": 550.452747,
+      "speaker": "PACIENTE",
+      "text": "No ando bien, no ando bien, no."
+    },
+    {
+      "id": 100,
+      "selected": true,
+      "start": 551.64806,
+      "end": 552.774411,
+      "speaker": "PACIENTE",
+      "text": "No ando bien, no"
+    },
+    {
+      "id": 101,
+      "selected": false,
+      "start": 555.509837,
+      "end": 556.337361,
+      "speaker": "PACIENTE",
+      "text": "Si hago"
+    },
+    {
+      "id": 102,
+      "selected": false,
+      "start": 557.095925,
+      "end": 557.888968,
+      "speaker": "PACIENTE",
+      "text": "Bueno andar"
+    },
+    {
+      "id": 103,
+      "selected": false,
+      "start": 560.980689,
+      "end": 562.061067,
+      "speaker": "PACIENTE",
+      "text": "¿Qué tengo que hacer?"
+    },
+    {
+      "id": 104,
+      "selected": true,
+      "start": 564.325265,
+      "end": 568.830672,
+      "speaker": "PACIENTE",
+      "text": "Bueno antes [inaudible] antes si, pero desde la rodilla dejé, yo simepre he hecho ejercicio"
+    },
+    {
+      "id": 105,
+      "selected": false,
+      "start": 569.612222,
+      "end": 571.864926,
+      "speaker": "PACIENTE",
+      "text": "Bueno, bueno, vuelvo a hacerlo"
+    },
+    {
+      "id": 106,
+      "selected": false,
+      "start": 576.761108,
+      "end": 581.105608,
+      "speaker": "PACIENTE",
+      "text": "Allí en lo de los mayores mismo tengo una gimnasia pasiva pero es muy buena"
+    },
+    {
+      "id": 107,
+      "selected": false,
+      "start": 581.473397,
+      "end": 582.484815,
+      "speaker": "PACIENTE",
+      "text": "Porque movemos todo"
+    },
+    {
+      "id": 108,
+      "selected": false,
+      "start": 611.540095,
+      "end": 612.206712,
+      "speaker": "PACIENTE",
+      "text": "Si"
+    },
+    {
+      "id": 109,
+      "selected": false,
+      "start": 627.286034,
+      "end": 629.331857,
+      "speaker": "PACIENTE",
+      "text": "Vamos a ponerlo en otro bolso [inaudible]"
+    },
+    {
+      "id": 110,
+      "selected": false,
+      "start": 631.745468,
+      "end": 635.584259,
+      "speaker": "PACIENTE",
+      "text": "Tanto cambio de bolso... Mujeres somos muy presumidas"
+    },
+    {
+      "id": 111,
+      "selected": false,
+      "start": 638.871368,
+      "end": 639.859799,
+      "speaker": "PACIENTE",
+      "text": "Pues entonces nada"
+    },
+    {
+      "id": 112,
+      "selected": false,
+      "start": 643.997418,
+      "end": 645.422598,
+      "speaker": "PACIENTE",
+      "text": "El 22 de mayo"
+    },
+    {
+      "id": 113,
+      "selected": false,
+      "start": 646.158175,
+      "end": 649.008534,
+      "speaker": "PACIENTE",
+      "text": "Eso es, después del viaje, le, le traeré algo."
+    },
+    {
+      "id": 114,
+      "selected": false,
+      "start": 654.640294,
+      "end": 658.15727,
+      "speaker": "PACIENTE",
+      "text": "Mi, mi Daniel sale y el pobre me pone el brazo"
+    },
+    {
+      "id": 115,
+      "selected": false,
+      "start": 662.317876,
+      "end": 665.788878,
+      "speaker": "PACIENTE",
+      "text": "Pendiente de mi, mamá me pone su brazo eh"
+    },
+    {
+      "id": 116,
+      "selected": false,
+      "start": 667.099124,
+      "end": 668.754172,
+      "speaker": "PACIENTE",
+      "text": "Un salero de hijo"
+    },
+    {
+      "id": 117,
+      "selected": false,
+      "start": 671.650505,
+      "end": 673.190619,
+      "speaker": "PACIENTE",
+      "text": "Hasta luego doctora"
+    },
+    {
+      "id": 118,
+      "selected": false,
+      "start": 674.248011,
+      "end": 675.282415,
+      "speaker": "PACIENTE",
+      "text": "Y compañía"
+    }
+  ]
+}

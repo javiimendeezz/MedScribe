@@ -1,0 +1,10 @@
+{
+  "symptoms": "El paciente describe sus síntomas actuales.",
+  "pain": "El paciente describe dolor o molestias.",
+  "functional_limitation": "El paciente explica limitaciones funcionales o dificultad para realizar actividades.",
+  "evolution": "El paciente explica cuándo comenzaron los síntomas o cómo han evolucionado.",
+  "treatment": "El paciente habla de tratamientos, medicación, pruebas médicas o cirugía.",
+  "cause": "El paciente explica la causa del problema, una caída, un golpe o un accidente.",
+  "mobility": "El paciente describe problemas para caminar, moverse, mantener el equilibrio o realizar ejercicio.",
+  "concern": "El paciente expresa preocupación, duda o miedo relacionado con su estado de salud."
+}

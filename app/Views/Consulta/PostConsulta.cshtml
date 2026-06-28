@@ -1,0 +1,22 @@
+﻿@model interfaz_tfg.Models.Consulta
+
+@{
+    ViewBag.Title = "Post-consulta";
+}
+
+<h2>Post-consulta</h2>
+
+<p><strong>Consulta ID:</strong> @Model.ConsultaId</p>
+<p><strong>Audio:</strong> guardado correctamente</p>
+<p><strong>Formato:</strong> @Model.AudioFormat</p>
+
+<hr />
+
+<h3>Procesamiento pendiente</h3>
+
+<p>El siguiente paso será ejecutar el pipeline de transcripción, diarización y resumen extractivo.</p>
+
+<a class="btn btn-primary" href="@Url.Action("Start", "Consulta")">
+    Volver al inicio
+</a>
+

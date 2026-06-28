@@ -1,6 +1,14 @@
-# Experimentos ASR + Diarización
+# Descripción
 
-Este directorio contiene los experimentos realizados para evaluar motores de reconocimiento automático del habla (ASR), calidad de captura de audio y diarización de locutores en consultas médicas.
+Este repositorio contiene el entorno experimental desarrollado para el Trabajo Fin de Grado.
+
+El objetivo es evaluar un pipeline completamente local para el procesamiento de consultas médicas compuesto por:
+
+- reconocimiento automático del habla;
+- diarización de locutores;
+- generación de resúmenes extractivos del paciente.
+
+Todos los experimentos son reproducibles mediante los scripts incluidos en el repositorio.
 
 ## Estructura
 
@@ -298,18 +306,128 @@ El resultado final de esta etapa consiste en una transcripción donde cada inter
 
 Esta información constituye la entrada del siguiente bloque del sistema, dedicado al resumen extractivo por locutor. El objetivo principal será generar un resumen formado exclusivamente por intervenciones literales del **PACIENTE**, descartando automáticamente las pertenecientes al médico y al resto de participantes.
 
+# Resumen extractivo del paciente
 
-# Resumen extractivo por locutor
+El objetivo del sistema es generar un resumen extractivo formado exclusivamente por intervenciones literales del paciente a partir de una consulta previamente transcrita y diarizada.
 
-El objetivo final del sistema es generar resúmenes extractivos por locutor a partir de consultas médicas transcritas y diarizadas. El foco principal es el resumen del paciente.
+El flujo completo es:
+
+```text
+Audio
+    ↓
+ASR
+    ↓
+Diarización
+    ↓
+Intervenciones del paciente
+    ↓
+Resumen extractivo
+```
 
 ## Resumen de referencia
 
-El resumen de referencia se construye manualmente a partir del ground truth, seleccionando frases literales del paciente.
+Para evaluar objetivamente los distintos métodos de resumen se construyó un resumen de referencia (*gold standard*) a partir del *ground truth*. Cada intervención del paciente incluye su identificador, intervalo temporal, texto y una marca indicando si pertenece o no al resumen de referencia.
 
-Archivo de referencia:
+Archivo:
 
 ```text
 ground_truth/consulta1_patient_summary_reference.json
+```
+
+El resumen de referencia puede generarse mediante:
+
+```bash
+./.venv/Scripts/python scripts/create_summary_reference.py
+```
+
+## Métodos implementados
+
+Actualmente el repositorio incluye los siguientes métodos de resumen extractivo:
+
+| Método              | Tipo                   |
+| ------------------- | ---------------------- |
+| Heurístico          | Basado en reglas       |
+| TF-IDF              | Estadístico            |
+| TextRank            | Grafo                  |
+| Embedding centroide | Semántico              |
+| Embedding Queries   | Recuperación semántica |
+| Híbrido             | Reglas + embeddings    |
 
 
+Todos los métodos generan un JSON normalizado con las intervenciones seleccionadas y la información necesaria para su evaluación.
+
+## Selección automática del tamaño del resumen
+
+El sistema permite dos modos de funcionamiento:
+
+- **Modo fijo**, indicando explícitamente el número de intervenciones (`top_k`).
+- **Modo automático**, calculando el tamaño del resumen como una fracción del número de intervenciones del paciente, acotada entre un mínimo y un máximo configurables.
+
+Esto permite adaptar automáticamente el tamaño del resumen a consultas de distinta longitud.
+
+## Evaluación
+
+La evaluación calcula Precision, Recall, F1 y la matriz de aciertos y errores respecto al resumen de referencia.
+
+Además se generan automáticamente:
+
+- tablas CSV;
+- tablas LaTeX;
+- figuras PNG y PDF;
+- análisis cualitativo de las intervenciones seleccionadas.
+
+## Experimentos disponibles
+
+El repositorio incluye scripts para:
+
+- evaluar un método de resumen;
+- estudiar la influencia del parámetro α del método híbrido;
+- analizar el efecto del número de intervenciones seleccionadas (`top_k`);
+- comparar automáticamente todos los métodos implementados.
+
+## Reproducción de los experimentos
+
+### Generar un resumen
+
+```bash
+./.venv/Scripts/python scripts/extractive_summary.py \
+  --source gt \
+  --input ground_truth/consulta1_patient_summary_reference.json \
+  --speaker PACIENTE \
+  --method hybrid \
+  --alpha 0.3 \
+  --top_k_mode ratio \
+  --summary_ratio 0.16 \
+  --min_k 5 \
+  --max_k 25 \
+  --out_dir runs/summaries/gt_hybrid
+```
+
+### Evaluar el resumen
+
+```bash
+./.venv/Scripts/python scripts/evaluate_summary.py \
+  --reference ground_truth/consulta1_patient_summary_reference.json \
+  --prediction runs/summaries/gt_hybrid/hybrid_summary.json \
+  --out_dir runs/summary_eval/gt_hybrid
+```
+
+### Barrido del parámetro α
+
+```bash
+./.venv/Scripts/python scripts/sweep_hybrid_summary.py
+```
+
+### Barrido del número de intervenciones
+
+```bash
+./.venv/Scripts/python scripts/sweep_summary_topk.py
+```
+
+### Comparación entre métodos
+
+```bash
+./.venv/Scripts/python scripts/compare_summary_methods.py
+```
+
+Todos los experimentos generan automáticamente los resultados necesarios para la memoria del TFG, incluyendo archivos JSON, tablas CSV y LaTeX, figuras en formato vectorial (PDF) y análisis cualitativos.

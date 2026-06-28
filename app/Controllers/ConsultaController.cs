@@ -97,9 +97,11 @@ namespace interfaz_tfg.Controllers
                 bytes = ms.ToArray();
             }
 
-            // Formato que manda el navegador (ej: audio/webm;codecs=opus)
-            // Si no viene, guardamos algo por defecto.
-            var format = string.IsNullOrWhiteSpace(audio.ContentType) ? "application/octet-stream" : audio.ContentType;
+            var format = string.IsNullOrWhiteSpace(audio.ContentType)
+                ? "application/octet-stream"
+                : audio.ContentType;
+
+            string tempAudioPath;
 
             using (var db = new AppDbContext())
             {
@@ -107,17 +109,68 @@ namespace interfaz_tfg.Controllers
                 if (consulta == null)
                     return new HttpStatusCodeResult(404, "Consulta no existe.");
 
-                // ✅ Guardar en BD
                 consulta.AudioConsulta = bytes;
                 consulta.AudioFormat = format;
 
                 db.SaveChanges();
+
+                var tempFolder = Path.Combine(
+                    Path.GetTempPath(),
+                    "TFG_Oncologia",
+                    "consultas",
+                    consulta.ConsultaId.ToString()
+                );
+
+                Directory.CreateDirectory(tempFolder);
+
+                var extension = GetAudioExtension(format);
+                tempAudioPath = Path.Combine(tempFolder, "consulta" + extension);
+
+                System.IO.File.WriteAllBytes(tempAudioPath, bytes);
             }
 
             return Json(new
             {
+                tempAudioPath = tempAudioPath,
                 redirectUrl = Url.Action("PostConsulta", "Consulta", new { id = consultaId, speaker = "MEDICO" })
             });
+        }
+
+       
+        private static string GetAudioExtension(string contentType)
+        {
+            if (string.IsNullOrWhiteSpace(contentType))
+                return ".bin";
+
+            contentType = contentType.ToLowerInvariant();
+
+            if (contentType.Contains("wav"))
+                return ".wav";
+
+            if (contentType.Contains("webm"))
+                return ".webm";
+
+            if (contentType.Contains("ogg"))
+                return ".ogg";
+
+            if (contentType.Contains("mpeg") || contentType.Contains("mp3"))
+                return ".mp3";
+
+            return ".bin";
+        }
+
+        [HttpGet]
+        public ActionResult PostConsulta(int id, string speaker = "MEDICO")
+        {
+            using (var db = new AppDbContext())
+            {
+                var consulta = db.Consultas.FirstOrDefault(c => c.ConsultaId == id);
+                if (consulta == null)
+                    return HttpNotFound("Consulta no encontrada.");
+
+                ViewBag.Speaker = speaker;
+                return View(consulta);
+            }
         }
 
 

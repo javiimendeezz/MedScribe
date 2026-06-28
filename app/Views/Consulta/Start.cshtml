@@ -35,16 +35,13 @@
 <script>
     const DEBUG_AUDIO = true;
 
-    let audioCtx = null;
-    let sourceNode = null;
-    let processorNode = null;
-    let recording = false;
-    let recordedBuffers = [];
-    let sampleRate = 44100;
     let stream = null;
     let consultaId = null;
     let meterTimer = null;
     let lastBlob = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
 
     function setStatus(msg) {
         document.getElementById("status").innerText = msg;
@@ -66,121 +63,50 @@
         return json.consultaId;
     }
 
-    async function startWavRecording(stream) {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioContext();
+    
+    async function startCompressedRecording(stream) {
+        recordedChunks = [];
 
-        if (audioCtx.state === "suspended") {
-            await audioCtx.resume();
-        }
+        const options = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            ? { mimeType: "audio/webm;codecs=opus" }
+            : { mimeType: "audio/webm" };
 
-        sampleRate = audioCtx.sampleRate;
+        mediaRecorder = new MediaRecorder(stream, options);
 
-        sourceNode = audioCtx.createMediaStreamSource(stream);
-        processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
-
-        recordedBuffers = [];
-        recording = true;
-
-        processorNode.onaudioprocess = (e) => {
-            if (!recording) return;
-
-            const input = e.inputBuffer.getChannelData(0);
-            const boosted = new Float32Array(input.length);
-
-            const GAIN = 8;
-            for (let i = 0; i < input.length; i++) {
-                let v = input[i] * GAIN;
-                if (v > 1) v = 1;
-                if (v < -1) v = -1;
-                boosted[i] = v;
+        mediaRecorder.ondataavailable = (event) => {
+            if (event.data && event.data.size > 0) {
+                recordedChunks.push(event.data);
             }
-
-            recordedBuffers.push(boosted);
         };
 
-        // Conectar para que procese, pero SIN sonar
-        const silentGain = audioCtx.createGain();
-        silentGain.gain.value = 0;
-
-        sourceNode.connect(processorNode);
-        processorNode.connect(silentGain);
-        silentGain.connect(audioCtx.destination);
+        mediaRecorder.start();
     }
 
+    function stopCompressedRecording() {
+        return new Promise((resolve, reject) => {
+            if (!mediaRecorder) {
+                reject(new Error("No hay grabación activa."));
+                return;
+            }
 
-    function stopWavRecording() {
-        recording = false;
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(recordedChunks, {
+                    type: mediaRecorder.mimeType || "audio/webm"
+                });
 
-        // ✅ Capturamos info ANTES de desconectar/cerrar
-        const buffersCount = recordedBuffers.length;
-        const firstLen = buffersCount > 0 ? recordedBuffers[0].length : 0;
-        const first10 = buffersCount > 0 ? Array.from(recordedBuffers[0].slice(0, 10)) : [];
+                resolve(blob);
+            };
 
-        if (processorNode) processorNode.disconnect();
-        if (sourceNode) sourceNode.disconnect();
-
-        if (audioCtx) {
-            audioCtx.close();
-            audioCtx = null;
-        }
-
-        const blob = exportWav(recordedBuffers, sampleRate);
-
-        // ⚠️ OJO: NO borres recordedBuffers aquí todavía si quieres inspeccionar después
-        // recordedBuffers = [];
-
-        return { blob, buffersCount, firstLen, first10 };
-    }
-
-
-    function exportWav(buffers, sampleRate) {
-        let length = 0;
-        for (const b of buffers) length += b.length;
-
-        const pcm = new Float32Array(length);
-        let offset = 0;
-        for (const b of buffers) {
-            pcm.set(b, offset);
-            offset += b.length;
-        }
-
-        const buffer = new ArrayBuffer(44 + pcm.length * 2);
-        const view = new DataView(buffer);
-
-        function writeString(v, o, s) {
-            for (let i = 0; i < s.length; i++)
-                v.setUint8(o + i, s.charCodeAt(i));
-        }
-
-        let pos = 0;
-        writeString(view, pos, "RIFF"); pos += 4;
-        view.setUint32(pos, 36 + pcm.length * 2, true); pos += 4;
-        writeString(view, pos, "WAVE"); pos += 4;
-        writeString(view, pos, "fmt "); pos += 4;
-        view.setUint32(pos, 16, true); pos += 4;
-        view.setUint16(pos, 1, true); pos += 2;
-        view.setUint16(pos, 1, true); pos += 2;
-        view.setUint32(pos, sampleRate, true); pos += 4;
-        view.setUint32(pos, sampleRate * 2, true); pos += 4;
-        view.setUint16(pos, 2, true); pos += 2;
-        view.setUint16(pos, 16, true); pos += 2;
-        writeString(view, pos, "data"); pos += 4;
-        view.setUint32(pos, pcm.length * 2, true); pos += 4;
-
-        for (let i = 0; i < pcm.length; i++, pos += 2) {
-            let s = Math.max(-1, Math.min(1, pcm[i]));
-            view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-        }
-
-        return new Blob([view], { type: "audio/wav" });
+            mediaRecorder.stop();
+        });
     }
 
 
     async function uploadAudio(blob) {
         const fd = new FormData();
         fd.append("consultaId", consultaId);
-        fd.append("audio", blob, "consulta.wav");
+        const fileName = blob.type.includes("webm") ? "consulta.webm" : "consulta.audio";
+        fd.append("audio", blob, fileName);
 
         const res = await fetch("/Consulta/UploadConsultaAudio", { method: "POST", body: fd });
         if (!res.ok) throw new Error(await res.text());
@@ -268,8 +194,8 @@
             setStatus("Creando consulta...");
             consultaId = await createConsultaOnServer(medico, paciente);
 
-            setStatus("Iniciando grabación WAV...");
-            await startWavRecording(stream);
+            setStatus("Iniciando grabación comprimida...");
+            await startCompressedRecording(stream);
 
             btnStart.style.display = "none";
             btnStop.style.display = "inline-block";
@@ -279,7 +205,7 @@
             medicoEl.disabled = true;
             pacienteEl.disabled = true;
 
-            setStatus("🔴 Grabando (WAV)...");
+            setStatus("🔴 Grabando (WebM/Opus)...");
         }
         catch (err) {
             console.error(err);
@@ -337,19 +263,24 @@
     });
 
 
-    document.getElementById("btnStop").addEventListener("click", () => {
+    document.getElementById("btnStop").addEventListener("click", async () => {
         if (!confirm("¿Finalizar la grabación?")) return;
 
-        setStatus("Finalizando grabación...");
+        try {
+            setStatus("Finalizando grabación...");
 
-        if (meterTimer) clearInterval(meterTimer);
+            if (meterTimer) clearInterval(meterTimer);
 
-        const result = stopWavRecording();
-        lastBlob = result.blob;
+            lastBlob = await stopCompressedRecording();
 
-        setStatus("Audio listo. Pulsa 'Subir y continuar'.");
-        document.getElementById("btnContinue").style.display = "inline-block";
-        document.getElementById("btnStop").style.display = "none";
+            setStatus("Audio comprimido listo. Pulsa 'Subir y continuar'.");
+            document.getElementById("btnContinue").style.display = "inline-block";
+            document.getElementById("btnStop").style.display = "none";
+        } catch (err) {
+            console.error(err);
+            alert("Error al finalizar grabación: " + err.message);
+            setStatus("Error al finalizar grabación.");
+        }
     });
 
 

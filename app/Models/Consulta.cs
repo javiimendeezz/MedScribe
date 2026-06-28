@@ -25,7 +25,7 @@ namespace interfaz_tfg.Models
         public byte[] AudioPlan { get; set; }
 
         // ✅ Formato del audio (ej: audio/webm;codecs=opus)
-        [MaxLength(40)]
+        [MaxLength(100)]
         public string AudioFormat { get; set; }
     }
 }

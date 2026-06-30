@@ -1,0 +1,202 @@
+﻿@model interfaz_tfg.Models.SpeakerAssignmentViewModel
+
+@{
+    ViewBag.Title = "Identificación de locutores";
+}
+
+<style>
+    .assign-page {
+        max-width: 1150px;
+        margin: 0 auto;
+        padding: 24px 0;
+    }
+
+    .assign-hero {
+        background: linear-gradient(135deg, #f5f8ff, #ffffff);
+        border: 1px solid #dfe7f3;
+        border-radius: 18px;
+        padding: 24px;
+        margin-bottom: 24px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    }
+
+    .assign-hero h2 {
+        margin-top: 0;
+        font-weight: 700;
+    }
+
+    .assign-hero p {
+        margin-bottom: 0;
+        color: #5f6b7a;
+    }
+
+    .speaker-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+        gap: 20px;
+    }
+
+    .speaker-card {
+        background: #ffffff;
+        border: 1px solid #e1e5ea;
+        border-radius: 18px;
+        padding: 20px;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .speaker-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.09);
+    }
+
+    .speaker-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        margin-bottom: 10px;
+    }
+
+    .speaker-label {
+        font-size: 20px;
+        font-weight: 700;
+        color: #1f2d3d;
+    }
+
+    .speaker-badge {
+        background: #eef5ff;
+        color: #2d6cdf;
+        border-radius: 999px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .speaker-meta {
+        color: #6b7280;
+        font-size: 14px;
+        margin-bottom: 16px;
+    }
+
+    .preview-box {
+        border-left: 4px solid #2d6cdf;
+        background: #f8fafc;
+        padding: 12px 14px;
+        border-radius: 10px;
+        margin-bottom: 16px;
+    }
+
+    .preview-box p {
+        margin: 8px 0;
+        color: #1f2937;
+        font-style: italic;
+        line-height: 1.4;
+    }
+
+    .role-box {
+        margin-top: 14px;
+    }
+
+    .role-box label {
+        font-weight: 700;
+        margin-bottom: 6px;
+        display: block;
+    }
+
+    .role-box select {
+        height: 42px;
+        border-radius: 10px;
+    }
+
+    .actions {
+        margin-top: 28px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .btn-main {
+        padding: 11px 18px;
+        border-radius: 10px;
+        font-weight: 700;
+    }
+
+    .small-note {
+        margin-top: 12px;
+        color: #6b7280;
+        font-size: 13px;
+    }
+</style>
+
+<div class="assign-page">
+    <div class="assign-hero">
+        <h2>Identificación de locutores</h2>
+        <p>
+            Consulta <strong>@Model.ConsultaId</strong>. Asigna el rol de cada locutor detectado.
+            El resumen extractivo se generará únicamente a partir del locutor marcado como
+            <strong>Paciente</strong>.
+        </p>
+    </div>
+
+    @using (Html.BeginForm("SaveSpeakerRoles", "Consulta", FormMethod.Post))
+    {
+        @Html.HiddenFor(m => m.ConsultaId)
+
+        <div class="speaker-grid">
+            @for (int i = 0; i < Model.Speakers.Count; i++)
+            {
+                var speaker = Model.Speakers[i];
+
+                <div class="speaker-card">
+                    <div class="speaker-top">
+                        <div>
+                            <div class="speaker-label">@speaker.SpeakerLabel</div>
+                            <div class="speaker-meta">
+                                @speaker.SegmentCount intervenciones · @Math.Round(speaker.TotalSeconds, 1) s hablados
+                            </div>
+                        </div>
+
+                        <div class="speaker-badge">
+                            Locutor @(i + 1)
+                        </div>
+                    </div>
+
+                    <div class="preview-box">
+                        @foreach (var text in speaker.PreviewTexts)
+                        {
+                            <p>“@text”</p>
+                        }
+                    </div>
+
+                    <input type="hidden" name="Speakers[@i].SpeakerLabel" value="@speaker.SpeakerLabel" />
+
+                    <div class="role-box">
+                        <label>Rol asignado</label>
+                        <select name="Speakers[@i].AssignedRole" class="form-control">
+                            <option value="OTRO">Otro / ignorar</option>
+                            <option value="MEDICO">Médico</option>
+                            <option value="PACIENTE">Paciente</option>
+                        </select>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="small-note">
+            Se muestran hasta cinco intervenciones representativas de cada locutor para facilitar su identificación.
+        </div>
+
+        <div class="actions">
+            <a class="btn btn-default btn-main" href="@Url.Action("PostConsulta", "Consulta", new { id = Model.ConsultaId })">
+                Volver
+            </a>
+
+            <button type="submit" class="btn btn-success btn-main">
+                Confirmar locutores y generar resumen
+            </button>
+        </div>
+    }
+</div>

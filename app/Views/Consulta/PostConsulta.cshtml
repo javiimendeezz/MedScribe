@@ -12,11 +12,21 @@
 
 <hr />
 
-<h3>Procesamiento pendiente</h3>
+<h3>Estado del procesamiento</h3>
 
-<p>El siguiente paso será ejecutar el pipeline de transcripción, diarización y resumen extractivo.</p>
+@if (!string.IsNullOrWhiteSpace(Model.TranscripcionDiarizadaJson))
+{
+    <p class="text-success"><strong>Pipeline ejecutado correctamente.</strong></p>
+
+    <h3>Resultado del pipeline</h3>
+    <pre>@Model.TranscripcionDiarizadaJson</pre>
+}
+else
+{
+    <p class="text-warning"><strong>Procesamiento pendiente.</strong></p>
+    <p>El siguiente paso será ejecutar el pipeline de transcripción, diarización y resumen extractivo.</p>
+}
 
 <a class="btn btn-primary" href="@Url.Action("Start", "Consulta")">
     Volver al inicio
 </a>
-

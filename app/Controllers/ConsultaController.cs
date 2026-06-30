@@ -6,6 +6,8 @@ using System.Linq;
 using System.Web.Mvc;
 using System.IO;
 using System.Web;
+using System.Collections.Generic;
+using Newtonsoft.Json;
 
 namespace interfaz_tfg.Controllers
 {
@@ -60,6 +62,17 @@ namespace interfaz_tfg.Controllers
             }
         }
 
+        [HttpPost]
+        public ActionResult SaveSpeakerRoles(SpeakerAssignmentViewModel model)
+        {
+            // Temporalmente solo validamos que llega el formulario.
+            // Más adelante guardaremos roles en BBDD y lanzaremos el resumen.
+
+            TempData["Message"] = "Roles de locutor guardados correctamente.";
+
+            return RedirectToAction("PostConsulta", new { id = model.ConsultaId });
+        }
+
         [HttpGet]
         public ActionResult DownloadConsultaAudio(int id)
         {
@@ -82,6 +95,46 @@ namespace interfaz_tfg.Controllers
                 return File(consulta.AudioConsulta, contentType, fileName);
             }
         }
+        [HttpGet]
+        public ActionResult AssignSpeakers(int id)
+        {
+            using (var db = new AppDbContext())
+            {
+                var consulta = db.Consultas.FirstOrDefault(c => c.ConsultaId == id);
+                if (consulta == null)
+                    return HttpNotFound("Consulta no encontrada.");
+
+                if (string.IsNullOrWhiteSpace(consulta.TranscripcionDiarizadaJson))
+                    return RedirectToAction("PostConsulta", new { id = id });
+
+                var pipelineResult = Newtonsoft.Json.JsonConvert
+                    .DeserializeObject<PipelineResultViewModel>(consulta.TranscripcionDiarizadaJson);
+
+                var speakers = pipelineResult.segments
+                    .Where(s => !string.IsNullOrWhiteSpace(s.speaker))
+                    .GroupBy(s => s.speaker)
+                    .Select(g => new SpeakerPreviewViewModel
+                    {
+                        SpeakerLabel = g.Key,
+                        SegmentCount = g.Count(),
+                        TotalSeconds = g.Sum(s => s.end - s.start),
+                        PreviewTexts = g
+                            .Select(s => s.text)
+                            .Where(t => !string.IsNullOrWhiteSpace(t))
+                            .Take(5)
+                            .ToList()
+                    })
+                    .ToList();
+
+                var vm = new SpeakerAssignmentViewModel
+                {
+                    ConsultaId = id,
+                    Speakers = speakers
+                };
+
+                return View(vm);
+            }
+        }
 
 
         [HttpPost]
@@ -102,6 +155,7 @@ namespace interfaz_tfg.Controllers
                 : audio.ContentType;
 
             string tempAudioPath;
+            string resultJsonPath;
 
             using (var db = new AppDbContext())
             {
@@ -127,12 +181,19 @@ namespace interfaz_tfg.Controllers
                 tempAudioPath = Path.Combine(tempFolder, "consulta" + extension);
 
                 System.IO.File.WriteAllBytes(tempAudioPath, bytes);
+
+                var pipeline = new interfaz_tfg.Services.PythonPipelineService();
+                resultJsonPath = pipeline.RunTestPipeline(consulta.ConsultaId, tempAudioPath);
+                consulta.TranscripcionDiarizadaJson = System.IO.File.ReadAllText(resultJsonPath);
+                consulta.PipelineVersion = "test_pipeline_v1";
+                db.SaveChanges();
             }
 
             return Json(new
             {
                 tempAudioPath = tempAudioPath,
-                redirectUrl = Url.Action("PostConsulta", "Consulta", new { id = consultaId, speaker = "MEDICO" })
+                resultJsonPath = resultJsonPath,
+                redirectUrl = Url.Action("AssignSpeakers", "Consulta", new { id = consultaId })
             });
         }
 

@@ -15,7 +15,6 @@
     <label>Pseudónimo del paciente</label><br />
     <input type="text" id="PacientePseudo" required />
 </div>
-
 <br />
 
 <button id="btnStart" class="btn btn-primary">Iniciar consulta</button>
@@ -45,6 +44,34 @@
 
     function setStatus(msg) {
         document.getElementById("status").innerText = msg;
+    }
+
+    function setButtonLoading(button, text) {
+        button.disabled = true;
+        button.dataset.originalText = button.innerText;
+        button.innerText = text;
+    }
+
+    function restoreButton(button) {
+        button.disabled = false;
+        if (button.dataset.originalText) {
+            button.innerText = button.dataset.originalText;
+        }
+    }
+
+    function resetRecordingControls() {
+        document.getElementById("btnStart").style.display = "inline-block";
+        document.getElementById("btnStart").disabled = false;
+        document.getElementById("btnStart").innerText = "Iniciar consulta";
+
+        document.getElementById("btnStop").style.display = "none";
+        document.getElementById("btnStop").disabled = false;
+
+        document.getElementById("btnContinue").style.display = "none";
+        document.getElementById("btnContinue").disabled = false;
+
+        document.getElementById("MedicoPseudo").disabled = false;
+        document.getElementById("PacientePseudo").disabled = false;
     }
 
     async function createConsultaOnServer(medico, paciente) {
@@ -112,15 +139,17 @@
         if (!res.ok) throw new Error(await res.text());
         return await res.json();
     }
+
     document.getElementById("btnStart").addEventListener("click", async () => {
+
         console.log("BTN START CLICK");
 
-        try {
-            const medicoEl = document.getElementById("MedicoPseudo");
-            const pacienteEl = document.getElementById("PacientePseudo");
-            const btnStart = document.getElementById("btnStart");
-            const btnStop = document.getElementById("btnStop");
+        const medicoEl = document.getElementById("MedicoPseudo");
+        const pacienteEl = document.getElementById("PacientePseudo");
+        const btnStart = document.getElementById("btnStart");
+        const btnStop = document.getElementById("btnStop");
 
+        try {
             const medico = medicoEl.value.trim();
             const paciente = pacienteEl.value.trim();
 
@@ -131,17 +160,19 @@
 
             if (!confirm("A partir de este momento se grabará la consulta. ¿Aceptas?")) return;
 
+            setButtonLoading(btnStart, "Iniciando...");
+            medicoEl.disabled = true;
+            pacienteEl.disabled = true;
+
             setStatus("Solicitando acceso al micrófono...");
 
             stream = await navigator.mediaDevices.getUserMedia({
                 audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
             });
 
-            // ====== ANALYZER + RMS + VU BAR ======
             const AudioContext = window.AudioContext || window.webkitAudioContext;
             const audioCtxMeter = new AudioContext();
 
-            // Asegura que el contexto no esté suspendido
             if (audioCtxMeter.state === "suspended") {
                 await audioCtxMeter.resume();
             }
@@ -153,7 +184,6 @@
 
             const data = new Uint8Array(analyser.fftSize);
 
-            // Función RMS (nivel de señal)
             function rms() {
                 analyser.getByteTimeDomainData(data);
                 let sum = 0;
@@ -164,15 +194,14 @@
                 return Math.sqrt(sum / data.length);
             }
 
-            // Barra VU (visual)
             const bar = document.getElementById("vuBar");
             const txt = document.getElementById("vuText");
 
             if (meterTimer) clearInterval(meterTimer);
 
             meterTimer = setInterval(() => {
-                const level = rms(); // típicamente 0.00..0.15
-                const pct = Math.max(0, Math.min(100, (level / 0.025) * 100)); // 0.02 => 100%
+                const level = rms();
+                const pct = Math.max(0, Math.min(100, (level / 0.025) * 100));
 
                 bar.style.width = pct + "%";
 
@@ -187,9 +216,6 @@
                     txt.textContent = "Grabando OK";
                 }
             }, 200);
-            // =====================================
-
-
 
             setStatus("Creando consulta...");
             consultaId = await createConsultaOnServer(medico, paciente);
@@ -199,11 +225,7 @@
 
             btnStart.style.display = "none";
             btnStop.style.display = "inline-block";
-
             document.getElementById("btnContinue").style.display = "none";
-
-            medicoEl.disabled = true;
-            pacienteEl.disabled = true;
 
             setStatus("🔴 Grabando (WebM/Opus)...");
         }
@@ -212,9 +234,16 @@
             alert("Error en START: " + err.message);
             setStatus("Error al iniciar.");
 
+            resetRecordingControls();
+
             if (stream) {
                 stream.getTracks().forEach(t => t.stop());
                 stream = null;
+            }
+
+            if (meterTimer) {
+                clearInterval(meterTimer);
+                meterTimer = null;
             }
         }
     });
@@ -234,31 +263,28 @@
                 alert("No hay consultaId.");
                 return;
             }
+            const btnContinue = document.getElementById("btnContinue");
+            setButtonLoading(btnContinue, "Procesando...");
+            setStatus("Subiendo audio y ejecutando el procesamiento inicial...");
 
-            setStatus("Subiendo audio...");
             const resp = await uploadAudio(lastBlob);
 
-            setStatus("OK. Abriendo post-consulta...");
-            window.location.href = resp.redirectUrl;
+            setStatus("Procesamiento completado. Abriendo identificación de locutores...");
+
+            setTimeout(() => {
+                window.location.href = resp.redirectUrl;
+            }, 800);
 
         } catch (err) {
             console.error(err);
             alert("Error al subir: " + err.message);
             setStatus("Error al subir audio.");
+            resetRecordingControls();
         } finally {
-            // Liberar micro
             if (stream) {
                 stream.getTracks().forEach(t => t.stop());
                 stream = null;
             }
-
-            // UI reset parcial (por si vuelves atrás)
-            document.getElementById("btnStart").style.display = "inline-block";
-            document.getElementById("btnStop").style.display = "none";
-            document.getElementById("btnContinue").style.display = "none";
-
-            document.getElementById("MedicoPseudo").disabled = false;
-            document.getElementById("PacientePseudo").disabled = false;
         }
     });
 
@@ -266,20 +292,31 @@
     document.getElementById("btnStop").addEventListener("click", async () => {
         if (!confirm("¿Finalizar la grabación?")) return;
 
+        const btnStop = document.getElementById("btnStop");
+
         try {
+            setButtonLoading(btnStop, "Finalizando...");
             setStatus("Finalizando grabación...");
 
-            if (meterTimer) clearInterval(meterTimer);
+            if (meterTimer) {
+                clearInterval(meterTimer);
+                meterTimer = null;
+            }
 
             lastBlob = await stopCompressedRecording();
 
-            setStatus("Audio comprimido listo. Pulsa 'Subir y continuar'.");
-            document.getElementById("btnContinue").style.display = "inline-block";
-            document.getElementById("btnStop").style.display = "none";
+            btnStop.style.display = "none";
+
+            const btnContinue = document.getElementById("btnContinue");
+            btnContinue.style.display = "inline-block";
+            btnContinue.disabled = false;
+
+            setStatus("Audio listo para subir.");
         } catch (err) {
             console.error(err);
             alert("Error al finalizar grabación: " + err.message);
             setStatus("Error al finalizar grabación.");
+            restoreButton(btnStop);
         }
     });
 

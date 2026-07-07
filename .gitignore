@@ -19,6 +19,7 @@ experiments/audio/
 *.m4a
 *.flac
 *.ogg
+*.aup3
 
 # .NET / Visual Studio
 **/bin/

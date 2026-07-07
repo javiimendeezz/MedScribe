@@ -1,0 +1,181 @@
+@model interfaz_tfg.Models.Informe
+
+@{
+    ViewBag.Title = "Vista previa del informe";
+}
+
+<style>
+    body {
+        background: #f5f8f5;
+    }
+
+    .report-page {
+        max-width: 1400px;
+        margin: 30px auto;
+    }
+
+    .report-paper {
+        background: white;
+        padding: 45px;
+        border-radius: 12px;
+        box-shadow: 0 3px 15px rgba(0,0,0,.08);
+    }
+
+    .report-title {
+        color: #2E7D32;
+        font-weight: 700;
+        margin-bottom: 5px;
+    }
+
+    .report-subtitle {
+        color: #777;
+        margin-bottom: 25px;
+    }
+
+    .section-title {
+        color: #2E7D32;
+        font-weight: 600;
+        margin-top: 35px;
+        border-bottom: 2px solid #2E7D32;
+        padding-bottom: 6px;
+    }
+
+    .section-content {
+        margin-top: 15px;
+        white-space: pre-line;
+        line-height: 1.7;
+        font-size: 15px;
+    }
+
+    .button-bar {
+        margin-top: 40px;
+    }
+
+    @@media print {
+        .button-bar,
+        .navbar,
+        footer {
+            display: none !important;
+        }
+
+        body {
+            background: white;
+        }
+
+        .report-paper {
+            box-shadow: none;
+            padding: 0;
+        }
+    }
+</style>
+
+<div class="container-fluid report-page">
+
+    <div class="report-paper">
+
+        <h1 class="report-title">MedScribe</h1>
+
+        <div class="report-subtitle">
+            Sistema inteligente de apoyo a la elaboración de informes clínicos
+        </div>
+
+        <table class="table table-bordered">
+            <tr>
+                <th style="width:25%">Consulta</th>
+                <td>@Model.ConsultaId</td>
+
+                <th style="width:25%">Versión</th>
+                <td>@Model.VersionNum</td>
+            </tr>
+
+            <tr>
+                <th>Fecha de revisión</th>
+                <td>@DateTime.Now.ToString("dd/MM/yyyy HH:mm")</td>
+
+                <th>Estado</th>
+                <td>
+                    <span class="label label-warning">
+                        Pendiente de confirmación
+                    </span>
+                </td>
+            </tr>
+        </table>
+
+        <div class="alert alert-warning">
+            <strong>Última revisión</strong>
+            <br /><br />
+            Revise cuidadosamente el contenido del informe antes de finalizarlo.
+            Una vez confirmado, el informe quedará marcado como
+            <strong>versión final</strong>.
+        </div>
+
+        <h3 class="section-title">Resumen automático</h3>
+        <div class="section-content">@(Model.ResumenAutomatico ?? "")</div>
+
+        <h3 class="section-title">Descripción / motivo de consulta</h3>
+        <div class="section-content">@(Model.Descripcion ?? "")</div>
+
+        <h3 class="section-title">Exploración física</h3>
+        <div class="section-content">@(Model.ExploracionFisica ?? "")</div>
+
+        <h3 class="section-title">Medicación</h3>
+        <div class="section-content">@(Model.Medicacion ?? "")</div>
+
+        <h3 class="section-title">Toxicología</h3>
+        <div class="section-content">@(Model.Toxicologia ?? "")</div>
+
+        <h3 class="section-title">Analítica</h3>
+        <div class="section-content">@(Model.Analitica ?? "")</div>
+
+        <h3 class="section-title">Otras exploraciones</h3>
+        <div class="section-content">@(Model.OtrasExploraciones ?? "")</div>
+
+        <h3 class="section-title">Otras valoraciones</h3>
+        <div class="section-content">@(Model.OtrasValoraciones ?? "")</div>
+
+        <h3 class="section-title">Plan terapéutico</h3>
+        <div class="section-content">@(Model.Plan ?? "")</div>
+
+        <div class="button-bar">
+            @using (Html.BeginForm("FinalizeInforme", "Consulta", FormMethod.Post, new { id = "finalizeForm" }))
+            {
+                @Html.HiddenFor(m => m.InformeId)
+
+                <a href="@Url.Action("EditInforme", "Consulta", new { id = Model.ConsultaId })"
+                   class="btn btn-default btn-lg">
+                    Volver a editar
+                </a>
+
+                <button type="button"
+                        onclick="window.print();"
+                        class="btn btn-info btn-lg">
+                    Imprimir / PDF
+                </button>
+
+                <button type="submit"
+                        class="btn btn-success btn-lg pull-right">
+                    Confirmar y generar versión final
+                </button>
+            }
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    const finalizeForm = document.getElementById("finalizeForm");
+
+    if (finalizeForm) {
+        finalizeForm.addEventListener("submit", function (e) {
+            const ok = confirm(
+                "Va a marcar este informe como versión FINAL.\n\n" +
+                "¿Confirma que ha revisado cuidadosamente toda la información?"
+            );
+
+            if (!ok) {
+                e.preventDefault();
+            }
+        });
+    }
+</script>

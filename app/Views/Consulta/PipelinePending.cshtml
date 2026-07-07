@@ -1,0 +1,38 @@
+﻿@{
+    ViewBag.Title = "Procesando consulta";
+    var consultaId = ViewBag.ConsultaId;
+}
+
+<div class="container" style="max-width: 850px; margin-top: 40px;">
+    <div class="panel panel-default" style="border-radius: 14px;">
+        <div class="panel-body" style="padding: 32px;">
+            <h2>Procesando consulta</h2>
+
+            <p style="font-size: 16px; margin-top: 16px;">
+                La transcripción y diarización de la consulta siguen en curso.
+            </p>
+
+            <p class="text-muted">
+                Esta pantalla se actualizará automáticamente en unos segundos.
+            </p>
+
+            <hr />
+
+            <p>
+                <strong>Consulta ID:</strong> @consultaId
+            </p>
+
+            <div style="margin-top: 20px;">
+                <span class="glyphicon glyphicon-refresh"></span>
+                Procesando audio...
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    setTimeout(function () {
+        window.location.href = '@Url.Action("AssignSpeakers", "Consulta", new { id = consultaId })';
+    }, 5000);
+</script>
+

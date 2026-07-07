@@ -1,0 +1,455 @@
+﻿@model interfaz_tfg.Models.Informe
+
+@{
+    ViewBag.Title = "Edición del informe";
+}
+
+<style>
+    .report-page {
+        max-width: 1450px;
+        margin: 25px auto;
+    }
+
+    .report-layout {
+        display: grid;
+        grid-template-columns: 1fr 1.45fr;
+        gap: 28px;
+        align-items: start;
+    }
+
+    .report-card {
+        border: 1px solid #ddd;
+        border-radius: 12px;
+        padding: 20px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+
+        .report-card h3 {
+            margin-top: 0;
+            margin-bottom: 16px;
+            font-weight: 700;
+        }
+
+    .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+
+        .section-header label {
+            margin: 0;
+            font-weight: 700;
+        }
+
+    .informe-field {
+        width: 100%;
+        max-width: 100%;
+        resize: vertical;
+        font-size: 15px;
+    }
+
+    textarea.form-control {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    #ResumenAutomatico {
+        min-height: 620px;
+        resize: vertical;
+        font-size: 15px;
+    }
+
+    .field-block {
+        margin-bottom: 20px;
+    }
+
+    .actions {
+        margin-top: 20px;
+    }
+
+    @@media (max-width: 900px) {
+        .report-layout {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<div class="container-fluid report-page">
+
+    <h2>Elaboración del informe clínico</h2>
+    <p class="text-muted">Consulta @Model.ConsultaId · Informe versión @Model.VersionNum</p>
+
+    <div class="alert alert-warning" id="summaryStatus">
+        <strong>Resumen automático:</strong> pendiente de generación.
+    </div>
+
+    @using (Html.BeginForm("SaveInformeDraft", "Consulta", FormMethod.Post))
+    {
+        @Html.HiddenFor(m => m.InformeId)
+        @Html.HiddenFor(m => m.ConsultaId)
+
+        <div class="report-layout">
+
+            <div class="report-card">
+                <h3>Resumen automático</h3>
+
+                @Html.TextAreaFor(m => m.ResumenAutomatico, new
+                {
+                    @class = "form-control",
+                    id = "ResumenAutomatico",
+                    placeholder = "Resumen automático en curso o pendiente de generación..."
+                })
+
+                <p class="text-muted" style="margin-top: 10px;">
+                    El resumen se actualizará automáticamente cuando esté disponible y podrá editarse libremente.
+                </p>
+            </div>
+
+            <div class="report-card">
+                <h3>Previsualización editable del informe</h3>
+
+                <div class="field-block">
+                    <div class="section-header">
+                        <label>Descripción / motivo de consulta</label>
+                        <button type="button" class="btn btn-sm btn-primary dict-btn" data-target="Descripcion">
+                            <span class="glyphicon glyphicon-record"></span> Dictar
+                        </button>
+                    </div>
+                    @Html.TextAreaFor(m => m.Descripcion, new
+                    {
+                        @class = "form-control informe-field",
+                        rows = 5,
+                        id = "Descripcion",
+                        required = "required",
+                        placeholder = "Dicta o escribe el motivo de consulta..."
+                    })
+                </div>
+
+                <div class="field-block">
+                    <div class="section-header">
+                        <label>Exploración física</label>
+                        <button type="button" class="btn btn-sm btn-primary dict-btn" data-target="ExploracionFisica">
+                            <span class="glyphicon glyphicon-record"></span> Dictar
+                        </button>
+                    </div>
+                    @Html.TextAreaFor(m => m.ExploracionFisica, new
+                    {
+                        @class = "form-control informe-field",
+                        rows = 5,
+                        id = "ExploracionFisica",
+                        required = "required",
+                        placeholder = "Dicta o escribe la exploración física..."
+                    })
+                </div>
+
+                <div class="field-block">
+                    <div class="section-header">
+                        <label>Analítica</label>
+                    </div>
+                    @Html.TextAreaFor(m => m.Analitica, new
+                    {
+                        @class = "form-control informe-field",
+                        rows = 4,
+                        id = "Analitica",
+                        placeholder = "Edita o añade resultados analíticos..."
+                    })
+                </div>
+
+                <div class="field-block">
+                    <div class="section-header">
+                        <label>Otras exploraciones</label>
+                    </div>
+                    @Html.TextAreaFor(m => m.OtrasExploraciones, new
+                    {
+                        @class = "form-control informe-field",
+                        rows = 4,
+                        id = "OtrasExploraciones",
+                        placeholder = "Edita o añade pruebas complementarias..."
+                    })
+                </div>
+
+                <div class="field-block">
+
+                    <div class="section-header">
+                        <label>Otras valoraciones</label>
+                    </div>
+                    @Html.TextAreaFor(m => m.OtrasValoraciones, new
+                    {
+                        @class = "form-control informe-field",
+                        rows = 4,
+                        id = "OtrasValoraciones",
+                        placeholder = "Edita o añade valoraciones adicionales..."
+                    })
+                </div>
+
+                <div class="field-block">
+                    <div class="section-header">
+                        <label>Medicación</label>
+                        <button type="button" class="btn btn-sm btn-primary dict-btn" data-target="Medicacion">
+                            <span class="glyphicon glyphicon-record"></span> Dictar
+                        </button>
+                    </div>
+                    @Html.TextAreaFor(m => m.Medicacion, new
+                    {
+                        @class = "form-control informe-field",
+                        rows = 4,
+                        id = "Medicacion",
+                        placeholder = "Dicta o escribe la medicación..."
+                    })
+                </div>
+
+                <div class="field-block">
+                    <div class="section-header">
+                        <label>Toxicología</label>
+                        <button type="button" class="btn btn-sm btn-primary dict-btn" data-target="Toxicologia">
+                            <span class="glyphicon glyphicon-record"></span> Dictar
+                        </button>
+                    </div>
+                    @Html.TextAreaFor(m => m.Toxicologia, new
+                    {
+                        @class = "form-control informe-field",
+                        rows = 4,
+                        id = "Toxicologia",
+                        placeholder = "Dicta o escribe hábitos tóxicos o antecedentes relevantes..."
+                    })
+                </div>
+
+                <div class="field-block">
+                    <div class="section-header">
+                        <label>Plan</label>
+                        <button type="button" class="btn btn-sm btn-primary dict-btn" data-target="Plan">
+                            <span class="glyphicon glyphicon-record"></span> Dictar
+                        </button>
+                    </div>
+                    @Html.TextAreaFor(m => m.Plan, new
+                    {
+                        @class = "form-control informe-field",
+                        rows = 5,
+                        id = "Plan",
+                        required = "required",
+                        placeholder = "Dicta o escribe el plan terapéutico..."
+                    })
+                </div>
+
+                <hr />
+
+                <div class="actions">
+                    <button type="submit" class="btn btn-success">
+                        Guardar borrador
+                    </button>
+
+                    <button type="submit"
+                            formaction="@Url.Action("SaveAndPreviewInforme", "Consulta")"
+                            class="btn btn-primary">
+                        Previsualizar informe final
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<script>
+    let pollInterval = null;
+    const dictationState = {};
+    let currentlyRecordingField = null;
+
+    function pollInformeStatus() {
+        fetch('@Url.Action("GetInformeStatus", "Consulta", new { id = Model.ConsultaId })')
+            .then(r => r.json())
+            .then(data => {
+                if (data.status !== "ok") return;
+
+                const resumen = document.getElementById("ResumenAutomatico");
+                const status = document.getElementById("summaryStatus");
+
+                if (!resumen || !status) return;
+
+                if (data.hasResumen) {
+                    resumen.value = data.resumen || "";
+                    status.className = "alert alert-success";
+                    status.innerHTML = "<strong>Resumen automático:</strong> disponible.";
+
+                    if (pollInterval) {
+                        clearInterval(pollInterval);
+                        pollInterval = null;
+                    }
+                } else {
+                    status.className = "alert alert-warning";
+                    status.innerHTML = "<strong>Resumen automático:</strong> generándose...";
+                }
+            })
+            .catch(err => console.error("Error consultando resumen:", err));
+    }
+
+    pollInterval = setInterval(pollInformeStatus, 5000);
+    pollInformeStatus();
+
+    async function uploadFieldAudio(consultaId, fieldName, blob) {
+        const fd = new FormData();
+        fd.append("consultaId", consultaId);
+        fd.append("fieldName", fieldName);
+        fd.append("audio", blob, blob.type.includes("webm") ? "dictado.webm" : "dictado.audio");
+
+        const res = await fetch('@Url.Action("TranscribeInformeField", "Consulta")', {
+            method: "POST",
+            body: fd
+        });
+
+        if (!res.ok) throw new Error(await res.text());
+        return await res.json();
+    }
+
+    function setButtonIdle(btn) {
+        btn.disabled = false;
+        btn.classList.remove("btn-danger", "btn-warning");
+        btn.classList.add("btn-primary");
+        btn.innerHTML = '<span class="glyphicon glyphicon-record"></span> Dictar';
+    }
+
+    function setButtonRecording(btn) {
+        btn.disabled = false;
+        btn.classList.remove("btn-primary", "btn-warning");
+        btn.classList.add("btn-danger");
+        btn.innerHTML = '<span class="glyphicon glyphicon-stop"></span> Parar';
+    }
+
+    function setButtonTranscribing(btn) {
+        btn.disabled = true;
+        btn.classList.remove("btn-primary", "btn-danger");
+        btn.classList.add("btn-warning");
+        btn.innerHTML = '<span class="glyphicon glyphicon-refresh"></span> Transcribiendo...';
+    }
+
+    async function startFieldDictation(btn) {
+        const fieldName = btn.dataset.target;
+        const target = document.getElementById(fieldName);
+
+        if (!target) {
+            alert("No se encontró el campo de destino.");
+            return;
+        }
+
+        if (currentlyRecordingField && currentlyRecordingField !== fieldName) {
+            alert("Ya hay otro campo grabándose. Páralo antes de empezar otro.");
+            return;
+        }
+
+        currentlyRecordingField = fieldName;
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl: false
+            }
+        });
+
+        const options = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            ? { mimeType: "audio/webm;codecs=opus" }
+            : { mimeType: "audio/webm" };
+
+        const recorder = new MediaRecorder(stream, options);
+        const chunks = [];
+
+        dictationState[fieldName] = {
+            recorder: recorder,
+            stream: stream,
+            chunks: chunks,
+            button: btn,
+            target: target,
+            status: "recording"
+        };
+
+        recorder.ondataavailable = function (event) {
+            if (event.data && event.data.size > 0) {
+                chunks.push(event.data);
+            }
+        };
+
+        recorder.onstop = async function () {
+            const state = dictationState[fieldName];
+            if (!state) return;
+
+            try {
+                state.status = "transcribing";
+                currentlyRecordingField = null;
+                setButtonTranscribing(btn);
+
+                const blob = new Blob(state.chunks, {
+                    type: recorder.mimeType || "audio/webm"
+                });
+
+                state.stream.getTracks().forEach(t => t.stop());
+
+                const resp = await uploadFieldAudio(@Model.ConsultaId, fieldName, blob);
+
+                if (resp.status !== "ok") {
+                    throw new Error(resp.message || "Error desconocido.");
+                }
+
+                const text = (resp.text || "").trim();
+
+                if (text.length > 0) {
+                    if (target.value.trim().length > 0) {
+                        target.value += "\n";
+                    }
+                    target.value += text;
+                } else {
+                    alert("No se ha detectado texto en el dictado.");
+                }
+            }
+            catch (err) {
+                console.error(err);
+                alert("Error al transcribir el campo: " + err.message);
+            }
+            finally {
+                delete dictationState[fieldName];
+                setButtonIdle(btn);
+            }
+        };
+
+        recorder.start();
+        setButtonRecording(btn);
+    }
+
+    function stopFieldDictation(fieldName) {
+        const state = dictationState[fieldName];
+        if (!state || !state.recorder) return;
+
+        if (state.recorder.state !== "inactive") {
+            state.recorder.stop();
+        }
+    }
+
+    document.querySelectorAll(".dict-btn").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+            const fieldName = btn.dataset.target;
+            const state = dictationState[fieldName];
+
+            try {
+                if (state && state.status === "recording") {
+                    stopFieldDictation(fieldName);
+                    return;
+                }
+
+                if (state && state.status === "transcribing") {
+                    alert("Este campo todavía se está transcribiendo.");
+                    return;
+                }
+
+                await startFieldDictation(btn);
+            }
+            catch (err) {
+                console.error(err);
+                alert("No se pudo iniciar el dictado: " + err.message);
+
+                currentlyRecordingField = null;
+                delete dictationState[fieldName];
+                setButtonIdle(btn);
+            }
+        });
+    });
+</script>

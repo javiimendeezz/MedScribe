@@ -4,32 +4,51 @@
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@ViewBag.Title - Mi aplicación ASP.NET</title>
+    <title>@ViewBag.Title - MedScribe</title>
     @Styles.Render("~/Content/css")
     @Scripts.Render("~/bundles/modernizr")
 </head>
 <body>
-    <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-dark bg-dark">
+    <div class="navbar navbar-inverse navbar-fixed-top app-navbar">
         <div class="container">
-            @Html.ActionLink("Nombre de la aplicación", "Index", "Home", new { area = "" }, new { @class = "navbar-brand" })
-            <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" title="Alternar navegación" aria-controls="navbarSupportedContent"
-                    aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse d-sm-inline-flex justify-content-between">
-                <ul class="navbar-nav flex-grow-1">
-                    <li>@Html.ActionLink("Inicio", "Index", "Home", new { area = "" }, new { @class = "nav-link" })</li>
-                    <li>@Html.ActionLink("Acerca de", "About", "Home", new { area = "" }, new { @class = "nav-link" })</li>
-                    <li>@Html.ActionLink("Contacto", "Contact", "Home", new { area = "" }, new { @class = "nav-link" })</li>
+
+            <div class="navbar-header">
+                @Html.ActionLink(
+                    "MedScribe",
+                    "Start",
+                    "Consulta",
+                    null,
+                    new { @class = "navbar-brand app-brand" })
+            </div>
+
+            <div class="navbar-collapse collapse">
+
+                <ul class="nav navbar-nav">
+                    <li>
+                        @Html.ActionLink("Nueva consulta", "Start", "Consulta", null, new { @class = "app-nav-link" })
+                    </li>
                 </ul>
+
+                <p class="navbar-text navbar-right app-contact">
+                    TFG · Javier Méndez Parrilla ·
+                    <a href="mailto:javiimendeezz@uma.es">javiimendeezz@uma.es</a>
+                </p>
+
             </div>
         </div>
-    </nav>
+    </div>
     <div class="container body-content">
         @RenderBody()
         <hr />
-        <footer>
-            <p>&copy; @DateTime.Now.Year - Mi aplicación ASP.NET</p>
+        <footer class="app-footer">
+            <hr />
+            <p>
+                MedScribe · Sistema inteligente de apoyo a la elaboración de informes clínicos
+            </p>
+            <p>
+                Trabajo Fin de Grado · Universidad de Málaga · Javier Méndez Parrilla ·
+                <a href="mailto:javiimendeezz@uma.es">javiimendeezz@uma.es</a>
+            </p>
         </footer>
     </div>
 

@@ -14,7 +14,77 @@
 
 /* Set width on the form input elements since they're 100% wide by default */
 input,
-select,
-textarea {
+select {
     max-width: 280px;
+}
+
+textarea {
+    max-width: none;
+}
+
+body {
+    background-color: #F4FAF4;
+}
+
+.app-navbar {
+    background-color: #2E7D32;
+    border-color: #1B5E20;
+}
+
+.app-brand {
+    color: white !important;
+    font-weight: 700;
+    font-size: 24px;
+}
+
+.app-nav-link {
+    color: #E8F5E9 !important;
+    font-weight: 500;
+}
+
+    .app-nav-link:hover {
+        color: white !important;
+        background-color: #256528 !important;
+    }
+
+.app-contact {
+    color: #E8F5E9 !important;
+}
+
+    .app-contact a {
+        color: white;
+        text-decoration: none;
+        font-weight: 600;
+    }
+
+        .app-contact a:hover {
+            text-decoration: underline;
+        }
+
+.app-footer {
+    margin-top: 50px;
+    color: #5f6f5f;
+    font-size: 14px;
+}
+
+.btn-primary {
+    background-color: #2E7D32;
+    border-color: #2E7D32;
+}
+
+    .btn-primary:hover,
+    .btn-primary:focus {
+        background-color: #256528;
+        border-color: #256528;
+    }
+
+.btn-success {
+    background-color: #43A047;
+    border-color: #43A047;
+}
+
+.panel,
+.report-card,
+.complementary-header {
+    border-radius: 12px;
 }

@@ -93,7 +93,7 @@ namespace interfaz_tfg.Controllers
                     informe = new Informe
                     {
                         ConsultaId = model.ConsultaId,
-                        VersionNum = 1,
+                        VersionNum = GetNextInformeVersion(db, model.ConsultaId),
                         IsFinal = false,
                         CreatedAt = DateTime.Now,
                         CreatedByMedicoId = consulta.MedicoId,
@@ -166,7 +166,7 @@ namespace interfaz_tfg.Controllers
                     informe = new Informe
                     {
                         ConsultaId = model.ConsultaId,
-                        VersionNum = 1,
+                        VersionNum = GetNextInformeVersion(db, model.ConsultaId),
                         IsFinal = false,
                         CreatedAt = DateTime.Now,
                         CreatedByMedicoId = consulta.MedicoId,
@@ -271,7 +271,7 @@ namespace interfaz_tfg.Controllers
                     informe = new Informe
                     {
                         ConsultaId = id,
-                        VersionNum = 1,
+                        VersionNum = GetNextInformeVersion(db, id),
                         IsFinal = false,
                         CreatedAt = DateTime.Now,
                         CreatedByMedicoId = consulta.MedicoId,
@@ -451,41 +451,7 @@ namespace interfaz_tfg.Controllers
 
 
 
-        [HttpPost]
-        [ValidateInput(false)]
-        public ActionResult SaveInformeDraft(Informe model)
-        {
-            using (var db = new AppDbContext())
-            {
-                var informe = db.Informes.FirstOrDefault(i => i.InformeId == model.InformeId);
-                if (informe == null)
-                    return HttpNotFound("Informe no encontrado.");
-
-                informe.ResumenAutomatico = model.ResumenAutomatico ?? "";
-                informe.Descripcion = model.Descripcion ?? "";
-                informe.ExploracionFisica = model.ExploracionFisica ?? "";
-                informe.Medicacion = model.Medicacion;
-                informe.Toxicologia = model.Toxicologia;
-                informe.Plan = model.Plan ?? "";
-                informe.Analitica = model.Analitica;
-                informe.OtrasExploraciones = model.OtrasExploraciones;
-                informe.OtrasValoraciones = model.OtrasValoraciones;
-
-                informe.FullText =
-                    "RESUMEN AUTOMÁTICO\n" + (informe.ResumenAutomatico ?? "") + "\n\n" +
-                    "DESCRIPCIÓN / MOTIVO DE CONSULTA\n" + (informe.Descripcion ?? "") + "\n\n" +
-                    "EXPLORACIÓN FÍSICA\n" + (informe.ExploracionFisica ?? "") + "\n\n" +
-                    "ANALÍTICA\n" + (informe.Analitica ?? "") + "\n\n" +
-                    "OTRAS VALORACIONES\n" + (informe.OtrasValoraciones ?? "") + "\n\n" +
-                    "MEDICACIÓN\n" + (informe.Medicacion ?? "") + "\n\n" +
-                    "TOXICOLOGÍA\n" + (informe.Toxicologia ?? "") + "\n\n" +
-                    "PLAN\n" + (informe.Plan ?? "");
-
-                db.SaveChanges();
-
-                return RedirectToAction("EditInforme", "Consulta", new { id = informe.ConsultaId });
-            }
-        }
+        
 
         [HttpGet]
         public ActionResult DownloadConsultaAudio(int id)
@@ -731,6 +697,38 @@ namespace interfaz_tfg.Controllers
                 return ".mp3";
 
             return ".bin";
+        }
+
+        private static string BuildInformeFullText(Informe informe)
+        {
+            return
+                "RESUMEN AUTOMÁTICO\r\n" + (informe.ResumenAutomatico ?? "") +
+
+                "\r\n\r\nDESCRIPCIÓN / MOTIVO DE CONSULTA\r\n" + (informe.Descripcion ?? "") +
+
+                "\r\n\r\nEXPLORACIÓN FÍSICA\r\n" + (informe.ExploracionFisica ?? "") +
+
+                "\r\n\r\nMEDICACIÓN\r\n" + (informe.Medicacion ?? "") +
+
+                "\r\n\r\nTOXICOLOGÍA\r\n" + (informe.Toxicologia ?? "") +
+
+                "\r\n\r\nANALÍTICA\r\n" + (informe.Analitica ?? "") +
+
+                "\r\n\r\nOTRAS EXPLORACIONES\r\n" + (informe.OtrasExploraciones ?? "") +
+
+                "\r\n\r\nOTRAS VALORACIONES\r\n" + (informe.OtrasValoraciones ?? "") +
+
+                "\r\n\r\nPLAN TERAPÉUTICO\r\n" + (informe.Plan ?? "");
+        }
+
+        private int GetNextInformeVersion(AppDbContext db, int consultaId)
+        {
+            var lastVersion = db.Informes
+                .Where(i => i.ConsultaId == consultaId)
+                .Select(i => (int?)i.VersionNum)
+                .Max();
+
+            return (lastVersion ?? 0) + 1;
         }
 
         [HttpGet]

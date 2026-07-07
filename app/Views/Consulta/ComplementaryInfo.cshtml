@@ -1,0 +1,155 @@
+﻿@model interfaz_tfg.Models.ComplementaryInfoViewModel
+
+@{
+    ViewBag.Title = "Información complementaria";
+}
+
+<style>
+    .complementary-page {
+        width: 92vw;
+        max-width: 1700px;
+        margin: 30px auto;
+    }
+
+    .complementary-header {
+        padding: 28px;
+        border-radius: 14px;
+        background: #f7f9fc;
+        border: 1px solid #dce4ef;
+        margin-bottom: 28px;
+    }
+
+    .extra-field {
+        width: 100%;
+        max-width: 100%;
+        resize: vertical;
+        font-size: 15px;
+        min-height: 260px;
+    }
+
+    .field-card {
+        margin-bottom: 22px;
+    }
+
+    .actions {
+        margin-top: 20px;
+    }
+</style>
+
+<div class="container-fluid complementary-page">
+
+    <div class="complementary-header">
+        <h2>Información clínica complementaria</h2>
+        <p>
+            Añade información adicional que no aparezca necesariamente en la conversación,
+            como analíticas, informes previos, pruebas de imagen u observaciones clínicas.
+        </p>
+    </div>
+
+    @using (Html.BeginForm("ComplementaryInfo", "Consulta", FormMethod.Post, new { enctype = "multipart/form-data", id = "complementaryForm" }))
+    {
+        @Html.HiddenFor(m => m.ConsultaId)
+
+        <div class="row">
+            <div class="col-md-6">
+
+                <div class="form-group field-card">
+                    <label>Analíticas</label>
+                    @Html.TextAreaFor(m => m.Analitica, new
+                    {
+                        @class = "form-control extra-field",
+                        rows = 10,
+                        placeholder = "Introduce aquí resultados de analítica, marcadores, valores relevantes..."
+                    })
+                </div>
+
+                <div class="form-group field-card">
+                    <label>Pruebas complementarias</label>
+                    @Html.TextAreaFor(m => m.OtrasExploraciones, new
+                    {
+                        @class = "form-control extra-field",
+                        rows = 10,
+                        placeholder = "Introduce aquí pruebas de imagen, informes radiológicos, endoscopias, anatomía patológica..."
+                    })
+                </div>
+
+            </div>
+
+            <div class="col-md-6">
+
+                <div class="form-group field-card">
+                    <label>Otras valoraciones</label>
+                    @Html.TextAreaFor(m => m.OtrasValoraciones, new
+                    {
+                        @class = "form-control extra-field",
+                        rows = 10,
+                        placeholder = "Introduce aquí valoraciones de otros especialistas, antecedentes relevantes o comentarios clínicos..."
+                    })
+                </div>
+
+                <div class="form-group field-card">
+                    <label>Texto libre adicional</label>
+                    @Html.TextAreaFor(m => m.TextoLibre, new
+                    {
+                        @class = "form-control extra-field",
+                        rows = 10,
+                        placeholder = "Campo libre para cualquier información adicional que deba considerarse en el informe..."
+                    })
+                </div>
+
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="ArchivoTexto">Adjuntar archivo de texto</label>
+            <input type="file" name="ArchivoTexto" id="ArchivoTexto" class="form-control" accept=".txt,text/plain" />
+            <small class="text-muted">
+                Actualmente se admiten archivos de texto plano (.txt).
+            </small>
+        </div>
+
+        <hr />
+
+        <div class="actions">
+            <button type="submit" class="btn btn-success" id="btnContinue">
+                Continuar
+            </button>
+
+            <a href="@Url.Action("PostConsulta", "Consulta", new { id = Model.ConsultaId })" class="btn btn-default">
+                Volver
+            </a>
+        </div>
+    }
+</div>
+
+<script>
+    document.getElementById("complementaryForm").addEventListener("submit", function (e) {
+        const fields = document.querySelectorAll(".extra-field");
+        const file = document.getElementById("ArchivoTexto");
+
+        let hasText = false;
+
+        fields.forEach(function (field) {
+            if (field.value.trim().length > 0) {
+                hasText = true;
+            }
+        });
+
+        const hasFile = file && file.files && file.files.length > 0;
+
+        if (!hasText && !hasFile) {
+            const ok = confirm(
+                "No se ha introducido ninguna información complementaria. ¿Deseas continuar igualmente?"
+            );
+
+            if (!ok) {
+                e.preventDefault();
+                return;
+            }
+        }
+
+        const btn = document.getElementById("btnContinue");
+        btn.disabled = true;
+        btn.innerText = "Guardando...";
+    });
+</script>

@@ -27,5 +27,7 @@ namespace interfaz_tfg.Models
         public string OtrasValoraciones { get; set; }
         public string Analitica { get; set; }
         public string Plan { get; set; }
+
+        public string ResumenAutomatico { get; set; }
     }
 }

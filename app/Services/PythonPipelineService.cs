@@ -1,19 +1,30 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Configuration;
 
 namespace interfaz_tfg.Services
 {
     public class PythonPipelineService
     {
-        public string RunTestPipeline(int consultaId, string audioPath)
+        public string RunPreprocessPipeline(int consultaId, string audioPath)
         {
             var appRoot = AppDomain.CurrentDomain.BaseDirectory;
+            var projectRoot = Directory.GetParent(appRoot.TrimEnd(Path.DirectorySeparatorChar)).FullName;
+
+            var pythonExe = Path.Combine(
+                projectRoot,
+                ".venv",
+                "Scripts",
+                "python.exe"
+            );
+            var hfToken = ConfigurationManager.AppSettings["HuggingFaceToken"];
+
 
             var scriptPath = Path.Combine(
                 appRoot,
                 "PythonScripts",
-                "test_pipeline.py"
+                "pipeline_preprocess.py"
             );
 
             var outputDir = Path.Combine(
@@ -26,11 +37,22 @@ namespace interfaz_tfg.Services
             Directory.CreateDirectory(outputDir);
 
             var outputJsonPath = Path.Combine(outputDir, "pipeline_result.json");
+            Debug.WriteLine("AppRoot: " + appRoot);
+            Debug.WriteLine("ProjectRoot: " + projectRoot);
+            Debug.WriteLine("PythonExe: " + pythonExe);
+            Debug.WriteLine("Python existe: " + File.Exists(pythonExe));
+            Debug.WriteLine("ScriptPath: " + scriptPath);
+            Debug.WriteLine("Script existe: " + File.Exists(scriptPath));
 
             var psi = new ProcessStartInfo
             {
-                FileName = "python",
-                Arguments = $"\"{scriptPath}\" --audio \"{audioPath}\" --out \"{outputJsonPath}\"",
+                FileName = pythonExe,
+                Arguments =
+                    $"\"{scriptPath}\" " +
+                    $"--audio \"{audioPath}\" " +
+                    $"--out \"{outputJsonPath}\" " +
+                    $"--model small " +
+                    $"--hf_token \"{hfToken}\"",
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,

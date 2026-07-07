@@ -1,93 +1,60 @@
-# Aplicación web (ASP.NET MVC)
+# MedScribe
 
-## Objetivo
+## Sistema inteligente de apoyo a la elaboración de informes clínicos
 
-La aplicación constituye una prueba de concepto de un asistente clínico capaz de registrar una consulta médica, procesar automáticamente el audio mediante técnicas de Inteligencia Artificial y asistir al médico en la elaboración del informe clínico.
+Trabajo Fin de Grado
 
-La aplicación se desarrolla en ASP.NET MVC siguiendo una arquitectura cliente-servidor y actuará como interfaz de usuario del pipeline desarrollado en Python.
+Universidad de Málaga
 
----
-
-## Estado actual
-
-Actualmente la aplicación implementa el flujo inicial de captura y almacenamiento de consultas.
-
-### Inicio de consulta
-
-La pantalla inicial permite introducir un identificador de médico y paciente (actualmente sin validación contra la base de datos) y crear una nueva consulta.
-
-Tras ello se obtiene un identificador único de consulta que servirá para asociar todos los datos generados durante el procesamiento.
+Autor: Javier Méndez Parrilla
 
 ---
 
-### Grabación de audio
+# Objetivo
 
-La consulta puede grabarse directamente desde el navegador utilizando la API MediaRecorder.
+MedScribe constituye una prueba de concepto de un sistema capaz de asistir al profesional sanitario durante la elaboración de informes clínicos.
 
-Características actuales:
+La aplicación integra tecnologías web, procesamiento de audio e Inteligencia Artificial para registrar una consulta médica, procesarla automáticamente y facilitar la generación de un informe clínico editable que será finalmente validado por el profesional sanitario.
 
-- solicitud automática de permisos de acceso al micrófono;
-- indicador visual del nivel de entrada del micrófono;
-- confirmación de inicio y finalización de la grabación;
-- grabación en formato comprimido WebM/Opus.
-
-La utilización de WebM permite reducir significativamente el tamaño del audio respecto al almacenamiento PCM/WAV empleado durante las primeras versiones del proyecto, facilitando el almacenamiento de consultas largas.
+La aplicación se desarrolla mediante ASP.NET MVC y emplea un pipeline de procesamiento implementado en Python basado en WhisperX.
 
 ---
 
-### Almacenamiento
+# Tecnologías utilizadas
 
-Al finalizar la grabación, el audio se almacena simultáneamente en dos ubicaciones:
-
-- **Base de datos SQL Server**, como almacenamiento permanente de la consulta.
-- **Carpeta temporal de procesamiento**, donde el archivo queda preparado para ser procesado por el pipeline de IA.
-
-Actualmente el flujo implementado es:
-
-```
-Inicio consulta
-      ↓
-Grabación navegador
-      ↓
-Audio WebM
-      ↓
-Base de datos
-      ↓
-Archivo temporal
-      ↓
-Pantalla PostConsulta
-```
+- ASP.NET MVC 5
+- Entity Framework 6
+- SQL Server
+- Python 3.12
+- WhisperX
+- Pyannote Audio
+- FFmpeg
+- Bootstrap
+- JavaScript
 
 ---
 
-### Base de datos
+# Estado actual
 
-Actualmente se almacena:
+Actualmente el sistema implementa un flujo completo de generación asistida de informes clínicos:
 
-- identificador de consulta;
-- fecha y hora de creación;
-- audio de la consulta;
-- formato MIME del audio.
-
-Esta información constituye el punto de partida para el procesamiento posterior.
-
----
-
-## Próximas fases
-
-Las siguientes funcionalidades se integrarán progresivamente sobre la infraestructura ya implementada:
-
-1. Conversión temporal del audio mediante FFmpeg.
-2. Transcripción automática mediante WhisperX.
-3. Diarización de locutores.
-4. Resumen extractivo del paciente.
-5. Visualización y edición del informe clínico.
-6. Almacenamiento de resultados en la base de datos.
-7. Exportación del informe final.
+- registro de la consulta;
+- grabación de audio desde el navegador;
+- almacenamiento permanente en SQL Server;
+- transcripción automática;
+- alineación temporal;
+- diarización automática;
+- identificación manual de locutores;
+- incorporación de información clínica complementaria;
+- generación automática de un resumen clínico;
+- edición asistida del informe;
+- dictado por voz de campos individuales;
+- revisión final;
+- validación del informe.
 
 ---
 
-## Arquitectura prevista
+# Arquitectura
 
 ```
 Navegador
@@ -96,33 +63,119 @@ Navegador
 ASP.NET MVC
       │
       ▼
-Base de datos SQL Server
+SQL Server
       │
       ▼
-Audio temporal (.webm)
+PythonPipelineService
       │
       ▼
-Pipeline Python
-    ├── FFmpeg
-    ├── WhisperX
-    ├── Diarización
-    └── Resumen extractivo
+FFmpeg
       │
       ▼
-Resultados
+WhisperX
+      │
+      ├── Transcripción
+      ├── Alineación
+      └── Diarización
       │
       ▼
-Informe clínico editable
+Resumen extractivo
+      │
+      ▼
+Edición del informe
+      │
+      ▼
+Versión final
 ```
 
+---
 
-## Decisiones de diseño
+# Flujo de funcionamiento
 
-Durante el desarrollo se adoptaron las siguientes decisiones arquitectónicas:
+```
+Inicio consulta
+      │
+      ▼
+Grabación
+      │
+      ▼
+Pipeline IA
+      │
+      ▼
+Asignación de locutores
+      │
+      ▼
+Información clínica complementaria
+      │
+      ▼
+Resumen automático
+      │
+      ▼
+Edición asistida
+      │
+      ▼
+Vista previa
+      │
+      ▼
+Versión final
+```
 
-- utilización de ASP.NET MVC como aplicación cliente-servidor;
-- desarrollo del pipeline de IA como componente independiente en Python;
-- comunicación entre ambos mediante archivos temporales y resultados estructurados en JSON;
-- almacenamiento permanente del audio en base de datos;
-- utilización de archivos temporales únicamente durante el procesamiento;
-- grabación en formato WebM/Opus para minimizar el tamaño de almacenamiento y facilitar consultas de larga duración.
+---
+
+# Organización del repositorio
+
+```
+Trabajo Fin de Grado/
+│
+├── app/
+│   ├── Controllers/
+│   ├── Models/
+│   ├── Services/
+│   ├── Views/
+│   ├── PythonScripts/
+│   └── Content/
+│
+├── database/
+│   └── schema.sql
+│
+├── experiments/
+│
+├── requirements.txt
+├── requirements-lock.txt
+├── README.md
+├── README_EJECUCION.md
+└── iniciar_medscribe.bat
+```
+
+---
+
+# Características implementadas
+
+## Consulta
+
+- Registro automático.
+- Grabación desde navegador.
+- VU-meter en tiempo real.
+- Almacenamiento SQL Server.
+
+## Pipeline
+
+- Conversión mediante FFmpeg.
+- WhisperX.
+- Alineación temporal.
+- Diarización.
+
+## Informe
+
+- Resumen automático.
+- Edición manual.
+- Dictado mediante WhisperX.
+- Información complementaria.
+- Vista previa.
+- Validación final.
+
+---
+
+# Estado del proyecto
+
+El proyecto constituye una prueba de concepto completamente funcional que integra tecnologías web e Inteligencia Artificial para asistir en la elaboración de informes clínicos, manteniendo siempre al profesional sanitario como responsable final del documento generado.

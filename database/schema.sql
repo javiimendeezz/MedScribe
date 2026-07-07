@@ -1,4 +1,17 @@
-USE [TFG_Oncologia]
+IF DB_ID('TFG_Oncologia') IS NULL
+BEGIN
+    CREATE DATABASE TFG_Oncologia;
+END
+GO
+
+USE TFG_Oncologia;
+GO
+
+IF OBJECT_ID('dbo.Highlight', 'U') IS NOT NULL DROP TABLE dbo.Highlight;
+IF OBJECT_ID('dbo.Informe', 'U') IS NOT NULL DROP TABLE dbo.Informe;
+IF OBJECT_ID('dbo.Consulta', 'U') IS NOT NULL DROP TABLE dbo.Consulta;
+IF OBJECT_ID('dbo.Paciente', 'U') IS NOT NULL DROP TABLE dbo.Paciente;
+IF OBJECT_ID('dbo.Medico', 'U') IS NOT NULL DROP TABLE dbo.Medico;
 GO
 /****** Object:  Table [dbo].[Consulta]    Script Date: 12/02/2026 18:15:32 ******/
 SET ANSI_NULLS ON
@@ -10,7 +23,7 @@ CREATE TABLE [dbo].[Consulta](
 	[MedicoId] [int] NOT NULL,
 	[PacienteId] [int] NOT NULL,
 	[FechaHoraInicio] [datetime2](0) NOT NULL,
-	[TranscripcionDiarizadaJson] [nvarchar](500) NULL,
+	[TranscripcionDiarizadaJson] [nvarchar](max) NULL,
 	[PipelineVersion] [nvarchar](50) NULL,
 	[AudioConsulta] [varbinary](max) NULL,
 	[AudioDescripcion] [varbinary](max) NULL,
@@ -63,6 +76,7 @@ CREATE TABLE [dbo].[Informe](
 	[OtrasExploraciones] [nvarchar](max) NULL,
 	[OtrasValoraciones] [nvarchar](max) NULL,
 	[Analitica] [nvarchar](max) NULL,
+        [ResumenAutomatico] [nvarchar](max) NULL,
 	[Plan] [nvarchar](max) NOT NULL,
  CONSTRAINT [PK_Informe] PRIMARY KEY CLUSTERED 
 (

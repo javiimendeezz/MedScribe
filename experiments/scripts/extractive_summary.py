@@ -6,7 +6,6 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 import networkx as nx
 import numpy as np
-from sentence_transformers import SentenceTransformer
 
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
@@ -292,6 +291,16 @@ def run_textrank(interventions, top_k):
     return select_top_interventions(scored, top_k)
 
 def compute_embeddings(texts, model_name=DEFAULT_EMBEDDING_MODEL):
+    try:
+        from sentence_transformers import SentenceTransformer
+    except ModuleNotFoundError as exc:
+        raise ModuleNotFoundError(
+            "No se encontró sentence_transformers. Este paquete solo es necesario "
+            "para métodos basados en embeddings: embedding_centroid, "
+            "embedding_textrank, embedding_queries o hybrid. "
+            "Instálalo con: python -m pip install sentence-transformers"
+        ) from exc
+
     model = SentenceTransformer(model_name)
     return model.encode(
         texts,

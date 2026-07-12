@@ -1,10 +1,47 @@
 import json
+import os
 import re
+import subprocess
+import sys
 import unicodedata
 from pathlib import Path
 from collections import Counter
 
+
+def relaunch_with_project_venv() -> None:
+
+    script_path = Path(__file__).resolve()
+    experiments_dir = script_path.parents[1]
+    project_root = experiments_dir.parent
+
+    if os.name == "nt":
+        venv_python = project_root / ".venv" / "Scripts" / "python.exe"
+    else:
+        venv_python = project_root / ".venv" / "bin" / "python"
+
+    current_python = Path(sys.executable).resolve()
+
+    if not venv_python.exists():
+        print(f">>> No se encontró el entorno virtual esperado en: {venv_python}")
+        print(">>> Continuando con el Python actual.")
+        return
+
+    if current_python != venv_python.resolve():
+        print(">>> Relanzando con el entorno virtual del proyecto:")
+        print(f">>> {venv_python}")
+        subprocess.run([str(venv_python), str(script_path), *sys.argv[1:]], check=True)
+        sys.exit(0)
+
+
+# Importante: relanzar ANTES de importar librerías externas.
+relaunch_with_project_venv()
+
+
 import pandas as pd
+import matplotlib
+
+matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 from jiwer import wer, cer
 
@@ -12,7 +49,9 @@ from jiwer import wer, cer
 GT_PATH = Path("ground_truth/consulta1_groundtruth.tsv")
 RESULTS_DIR = Path("runs/results")
 FIGURES_DIR = Path("figures")
-AUDIO_DURATION_SECONDS = 695.12  # duración de consulta1_16k_mono.wav
+
+AUDIO_DURATION_SECONDS = 695.12  # Duración de consulta1_16k_mono.wav
+
 
 MODELS = [
     {
@@ -59,6 +98,7 @@ MODELS = [
     },
 ]
 
+
 PRETTY_NAMES = {
     ("WhisperX", "medium"): "WhisperX Medium",
     ("WhisperX", "small"): "WhisperX Small",
@@ -68,6 +108,7 @@ PRETTY_NAMES = {
     ("whisper.cpp", "base-q5_1"): "whisper.cpp Base",
     ("whisper.cpp", "tiny-q5_1"): "whisper.cpp Tiny",
 }
+
 
 FLAG_NAMES = {
     "sin_evidencia": "Sin evidencia",
@@ -83,6 +124,40 @@ def pretty_model_name(engine: str, model: str) -> str:
 
 def pretty_flag(flag: str) -> str:
     return FLAG_NAMES.get(flag, flag.replace("_", " ").capitalize())
+
+
+def latex_escape(text: str) -> str:
+    replacements = {
+        "\\": r"\textbackslash{}",
+        "&": r"\&",
+        "%": r"\%",
+        "$": r"\$",
+        "#": r"\#",
+        "_": r"\_",
+        "{": r"\{",
+        "}": r"\}",
+        "~": r"\textasciitilde{}",
+        "^": r"\textasciicircum{}",
+    }
+
+    out = str(text)
+    for old, new in replacements.items():
+        out = out.replace(old, new)
+
+    return out
+
+
+def format_float(value, decimals: int = 3) -> str:
+    if value is None:
+        return "--"
+
+    try:
+        if pd.isna(value):
+            return "--"
+    except TypeError:
+        pass
+
+    return f"{float(value):.{decimals}f}"
 
 
 def normalize_text(text: str) -> str:
@@ -101,6 +176,7 @@ def load_ground_truth(path: Path) -> str:
     with path.open("r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
+
             if not line:
                 continue
 
@@ -150,14 +226,23 @@ def load_execution_time(meta_path: Path):
 
         return None
 
-    except Exception:
+    except Exception as exc:
+        print(f"AVISO: no se pudo leer el tiempo de ejecución en {meta_path}: {exc}")
         return None
 
-def get_ngrams(words, n):
-    return [" ".join(words[i:i+n]) for i in range(len(words) - n + 1)]
+
+def get_ngrams(words, n: int):
+    return [
+        " ".join(words[i:i + n])
+        for i in range(len(words) - n + 1)
+    ]
 
 
-def consecutive_repetition_metrics(text: str, min_n: int = 5, max_n: int = 10) -> dict:
+def consecutive_repetition_metrics(
+    text: str,
+    min_n: int = 5,
+    max_n: int = 10,
+) -> dict:
     words = text.split()
 
     if len(words) < min_n:
@@ -166,7 +251,7 @@ def consecutive_repetition_metrics(text: str, min_n: int = 5, max_n: int = 10) -
             "max_repeated_count": 0,
             "max_consecutive_repetitions": 0,
             "hallucination_index": 0,
-            "hallucination_flag": "sin_evidencia"
+            "hallucination_flag": "sin_evidencia",
         }
 
     best_phrase = ""
@@ -176,6 +261,9 @@ def consecutive_repetition_metrics(text: str, min_n: int = 5, max_n: int = 10) -
 
     for n in range(min_n, max_n + 1):
         ngrams = get_ngrams(words, n)
+
+        if not ngrams:
+            continue
 
         counts = Counter(ngrams)
         phrase, count = counts.most_common(1)[0]
@@ -214,61 +302,90 @@ def consecutive_repetition_metrics(text: str, min_n: int = 5, max_n: int = 10) -
         "max_repeated_count": best_total_count,
         "max_consecutive_repetitions": best_consecutive,
         "hallucination_index": hallucination_index,
-        "hallucination_flag": flag
+        "hallucination_flag": flag,
     }
 
 
-def write_main_latex_table(df: pd.DataFrame, out_path: Path):
-    cols = ["Modelo_mostrar", "WER", "CER", "Tiempo_s", "RTF"]
-    main_df = df[cols].copy()
+def write_main_latex_table(df: pd.DataFrame, out_path: Path) -> None:
+    rows = []
 
-    main_df = main_df.rename(columns={
-        "Modelo_mostrar": "Modelo",
-        "Tiempo_s": "Tiempo (s)",
-    })
+    for _, row in df.iterrows():
+        rows.append(
+            f"{latex_escape(row['Modelo_mostrar'])} & "
+            f"{format_float(row['WER'])} & "
+            f"{format_float(row['CER'])} & "
+            f"{format_float(row['Tiempo_s'], 1)} & "
+            f"{format_float(row['RTF'])} \\\\"
+        )
 
-    latex = main_df.to_latex(
-        index=False,
-        float_format="%.3f",
-        caption="Comparación principal de modelos ASR frente al ground truth.",
-        label="tab:asr_comparison_main",
-        escape=True,
-    )
+    latex = rf"""
+\begin{{table}}[htbp]
+\centering
+\small
+\caption{{Comparación principal de modelos ASR frente al \textit{{ground truth}}.}}
+\label{{tab:asr_comparison_main}}
+\begin{{tabular}}{{lrrrr}}
+\hline
+\textbf{{Modelo}} & \textbf{{WER}} & \textbf{{CER}} & \textbf{{Tiempo (s)}} & \textbf{{RTF}} \\
+\hline
+{chr(10).join(rows)}
+\hline
+\end{{tabular}}
 
-    out_path.write_text(latex, encoding="utf-8")
-
-
-def write_hallucination_latex_table(df: pd.DataFrame, out_path: Path):
-    cols = [
-    "Modelo_mostrar",
-    "Diferencia_palabras",
-    "Max_consecutive_repetitions",
-    "Hallucination_index",
-    "Hallucination_flag",
-    ]
-
-    hall_df = df[cols].copy()
-
-    hall_df = hall_df.rename(columns={
-        "Modelo_mostrar": "Modelo",
-        "Diferencia_palabras": "Δ palabras",
-        "Max_consecutive_repetitions": "Rep. consec.",
-        "Hallucination_index": "Índice",
-        "Hallucination_flag": "Nivel",
-    })
-
-    latex = hall_df.to_latex(
-        index=False,
-        float_format="%.3f",
-        caption="Análisis de estabilidad textual y repeticiones anómalas.",
-        label="tab:asr_hallucination_analysis",
-        escape=False,
-    )
+\begin{{flushleft}}
+\footnotesize
+\textit{{Nota:}} WER y CER representan las tasas de error a nivel de palabra y carácter, respectivamente. RTF indica el factor de tiempo real, calculado como el tiempo de ejecución dividido entre la duración del audio. Valores de RTF inferiores a 1 indican procesamiento más rápido que la duración real del audio.
+\end{{flushleft}}
+\end{{table}}
+""".strip()
 
     out_path.write_text(latex, encoding="utf-8")
 
 
-def plot_error_metrics(df: pd.DataFrame):
+def write_hallucination_latex_table(df: pd.DataFrame, out_path: Path) -> None:
+    rows = []
+
+    for _, row in df.iterrows():
+        rows.append(
+            f"{latex_escape(row['Modelo_mostrar'])} & "
+            f"{int(row['Diferencia_palabras'])} & "
+            f"{int(row['Max_consecutive_repetitions'])} & "
+            f"{int(row['Hallucination_index'])} & "
+            f"{latex_escape(row['Hallucination_flag'])} \\\\"
+        )
+
+    latex = rf"""
+\begin{{table}}[htbp]
+\centering
+\small
+\caption{{Análisis de estabilidad textual y repeticiones anómalas.}}
+\label{{tab:asr_hallucination_analysis}}
+\begin{{tabular}}{{lrrrr}}
+\hline
+\textbf{{Modelo}} & \textbf{{$\Delta$ palabras}} & \textbf{{Rep. consec.}} & \textbf{{Índice}} & \textbf{{Nivel}} \\
+\hline
+{chr(10).join(rows)}
+\hline
+\end{{tabular}}
+
+\begin{{flushleft}}
+\footnotesize
+\textit{{Nota:}} $\Delta$ palabras representa la diferencia entre el número de palabras transcritas y el número de palabras de la referencia manual. ``Rep. consec.'' indica la mayor repetición consecutiva detectada para secuencias de entre 5 y 10 palabras. El índice combina la longitud de la secuencia repetida y el número de repeticiones consecutivas. Esta métrica se utilizó como indicador heurístico de repeticiones anómalas, no como diagnóstico clínico ni como medida estándar de alucinación.
+\end{{flushleft}}
+\end{{table}}
+""".strip()
+
+    out_path.write_text(latex, encoding="utf-8")
+
+
+def save_figure(name: str) -> None:
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    plt.savefig(FIGURES_DIR / f"{name}.pdf", bbox_inches="tight")
+    plt.savefig(FIGURES_DIR / f"{name}.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
+
+def plot_error_metrics(df: pd.DataFrame) -> None:
     plot_df = df.copy()
     plot_df["Modelo_plot"] = plot_df["Modelo_mostrar"]
 
@@ -276,8 +393,8 @@ def plot_error_metrics(df: pd.DataFrame):
     x = range(len(plot_df))
     width = 0.35
 
-    plt.bar([i - width/2 for i in x], plot_df["WER"], width, label="WER")
-    plt.bar([i + width/2 for i in x], plot_df["CER"], width, label="CER")
+    plt.bar([i - width / 2 for i in x], plot_df["WER"], width, label="WER")
+    plt.bar([i + width / 2 for i in x], plot_df["CER"], width, label="CER")
 
     plt.xticks(x, plot_df["Modelo_plot"], rotation=45, ha="right")
     plt.ylabel("Error")
@@ -285,11 +402,10 @@ def plot_error_metrics(df: pd.DataFrame):
     plt.legend()
     plt.tight_layout()
 
-    plt.savefig(FIGURES_DIR / "asr_error_metrics.png", dpi=300)
-    plt.close()
+    save_figure("asr_error_metrics")
 
 
-def plot_execution_time(df: pd.DataFrame):
+def plot_execution_time(df: pd.DataFrame) -> None:
     plot_df = df.dropna(subset=["Tiempo_s"]).copy()
     plot_df["Modelo_plot"] = plot_df["Modelo_mostrar"]
 
@@ -300,11 +416,10 @@ def plot_execution_time(df: pd.DataFrame):
     plt.title("Tiempo de ejecución por modelo")
     plt.tight_layout()
 
-    plt.savefig(FIGURES_DIR / "asr_execution_time.png", dpi=300)
-    plt.close()
+    save_figure("asr_execution_time")
 
 
-def plot_tradeoff(df: pd.DataFrame):
+def plot_time_vs_wer(df: pd.DataFrame) -> None:
     plot_df = df.dropna(subset=["Tiempo_s"]).copy()
     plot_df["Modelo_plot"] = plot_df["Modelo_mostrar"]
 
@@ -312,19 +427,21 @@ def plot_tradeoff(df: pd.DataFrame):
     plt.scatter(plot_df["Tiempo_s"], plot_df["WER"])
 
     for _, row in plot_df.iterrows():
-        plt.annotate(row["Modelo_plot"], (row["Tiempo_s"], row["WER"]), fontsize=8)
+        plt.annotate(
+            row["Modelo_plot"],
+            (row["Tiempo_s"], row["WER"]),
+            fontsize=8,
+        )
 
     plt.xlabel("Tiempo de ejecución (s)")
     plt.ylabel("WER")
     plt.title("Compromiso entre tiempo de ejecución y WER")
     plt.tight_layout()
 
-    plt.savefig(FIGURES_DIR / "asr_time_vs_wer.png", dpi=300)
-    plt.close()
+    save_figure("asr_time_vs_wer")
 
 
-
-def plot_rtf(df: pd.DataFrame):
+def plot_rtf(df: pd.DataFrame) -> None:
     plot_df = df.dropna(subset=["RTF"]).copy()
     plot_df["Modelo_plot"] = plot_df["Modelo_mostrar"]
 
@@ -334,13 +451,13 @@ def plot_rtf(df: pd.DataFrame):
 
     plt.xticks(rotation=45, ha="right")
     plt.ylabel("RTF")
-    plt.title("Factor de tiempo real (RTF) por modelo")
+    plt.title("Factor de tiempo real por modelo")
     plt.tight_layout()
 
-    plt.savefig(FIGURES_DIR / "asr_rtf.png", dpi=300)
-    plt.close()
+    save_figure("asr_rtf")
 
-def plot_rtf_vs_wer(df: pd.DataFrame):
+
+def plot_rtf_vs_wer(df: pd.DataFrame) -> None:
     plot_df = df.dropna(subset=["RTF"]).copy()
     plot_df["Modelo_plot"] = plot_df["Modelo_mostrar"]
 
@@ -348,20 +465,22 @@ def plot_rtf_vs_wer(df: pd.DataFrame):
     plt.scatter(plot_df["RTF"], plot_df["WER"])
 
     for _, row in plot_df.iterrows():
-        plt.annotate(row["Modelo_plot"], (row["RTF"], row["WER"]), fontsize=8)
+        plt.annotate(
+            row["Modelo_plot"],
+            (row["RTF"], row["WER"]),
+            fontsize=8,
+        )
 
     plt.axvline(1.0, linestyle="--", linewidth=1)
-
     plt.xlabel("RTF")
     plt.ylabel("WER")
     plt.title("Compromiso entre RTF y WER")
     plt.tight_layout()
 
-    plt.savefig(FIGURES_DIR / "asr_rtf_vs_wer.png", dpi=300)
-    plt.close()
+    save_figure("asr_rtf_vs_wer")
 
 
-def main():
+def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -371,13 +490,18 @@ def main():
     gt_raw = load_ground_truth(GT_PATH)
     gt_norm = normalize_text(gt_raw)
 
+    gt_words = len(gt_norm.split())
+
     rows = []
 
     for item in MODELS:
         pred_raw = load_prediction(item["txt"])
 
         if not pred_raw:
-            print(f"AVISO: No se encontró transcripción para {item['engine']} {item['model']}: {item['txt']}")
+            print(
+                f"AVISO: no se encontró transcripción para "
+                f"{item['engine']} {item['model']}: {item['txt']}"
+            )
             continue
 
         pred_norm = normalize_text(pred_raw)
@@ -385,11 +509,15 @@ def main():
         model_wer = wer(gt_norm, pred_norm)
         model_cer = cer(gt_norm, pred_norm)
 
-        gt_words = len(gt_norm.split())
         pred_words = len(pred_norm.split())
 
         exec_time = load_execution_time(item["meta"])
-        rtf = exec_time / AUDIO_DURATION_SECONDS if exec_time is not None else None
+        rtf = (
+            exec_time / AUDIO_DURATION_SECONDS
+            if exec_time is not None
+            else None
+        )
+
         rep = consecutive_repetition_metrics(pred_norm)
 
         rows.append({
@@ -415,7 +543,11 @@ def main():
     if df.empty:
         raise RuntimeError("No se pudo evaluar ningún modelo. Revisa las rutas de runs/.")
 
-    df = df.sort_values(["WER", "CER", "Tiempo_s"], ascending=[True, True, True])
+    df = df.sort_values(
+        ["WER", "CER", "Tiempo_s"],
+        ascending=[True, True, True],
+        na_position="last",
+    )
 
     csv_path = RESULTS_DIR / "comparison.csv"
     json_path = RESULTS_DIR / "comparison.json"
@@ -424,12 +556,13 @@ def main():
 
     df.to_csv(csv_path, index=False, encoding="utf-8")
     df.to_json(json_path, orient="records", force_ascii=False, indent=2)
+
     write_main_latex_table(df, main_tex_path)
     write_hallucination_latex_table(df, hall_tex_path)
 
     plot_error_metrics(df)
     plot_execution_time(df)
-    plot_tradeoff(df)
+    plot_time_vs_wer(df)
     plot_rtf(df)
     plot_rtf_vs_wer(df)
 
@@ -439,13 +572,13 @@ def main():
     print("\nArchivos generados:")
     print(f"- {csv_path}")
     print(f"- {json_path}")
-    print(f"- {FIGURES_DIR / 'asr_error_metrics.png'}")
-    print(f"- {FIGURES_DIR / 'asr_execution_time.png'}")
-    print(f"- {FIGURES_DIR / 'asr_time_vs_wer.png'}")
     print(f"- {main_tex_path}")
     print(f"- {hall_tex_path}")
-    print(f"- {FIGURES_DIR / 'asr_rtf.png'}")
-    print(f"- {FIGURES_DIR / 'asr_rtf_vs_wer.png'}")
+    print(f"- {FIGURES_DIR / 'asr_error_metrics.pdf'}")
+    print(f"- {FIGURES_DIR / 'asr_execution_time.pdf'}")
+    print(f"- {FIGURES_DIR / 'asr_time_vs_wer.pdf'}")
+    print(f"- {FIGURES_DIR / 'asr_rtf.pdf'}")
+    print(f"- {FIGURES_DIR / 'asr_rtf_vs_wer.pdf'}")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 import subprocess
 from pathlib import Path
 
@@ -66,7 +67,7 @@ def main():
         eval_dir = out_dir / f"topk_{top_k}"
 
         cmd = [
-            ".venv/Scripts/python",
+            sys.executable,
             "scripts/extractive_summary.py",
             "--source", "gt",
             "--input", args.input,
@@ -84,7 +85,7 @@ def main():
         prediction_file = summary_dir / f"{args.method}_summary.json"
 
         run([
-            ".venv/Scripts/python",
+            sys.executable,
             "scripts/evaluate_summary.py",
             "--reference", args.reference,
             "--prediction", str(prediction_file),

@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 import subprocess
 from pathlib import Path
 
@@ -64,7 +65,7 @@ def main():
         eval_dir = out_dir / f"alpha_{alpha_tag}"
 
         run([
-            ".venv/Scripts/python",
+            sys.executable,
             "scripts/extractive_summary.py",
             "--source", "gt",
             "--input", args.input,
@@ -76,7 +77,7 @@ def main():
         ])
 
         run([
-            ".venv/Scripts/python",
+            sys.executable,
             "scripts/evaluate_summary.py",
             "--reference", args.reference,
             "--prediction", str(summary_dir / "hybrid_summary.json"),

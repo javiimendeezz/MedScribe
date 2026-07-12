@@ -1,6 +1,41 @@
 import argparse
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
+
+
+def relaunch_with_project_venv() -> None:
+    script_path = Path(__file__).resolve()
+    experiments_dir = script_path.parents[1]
+    project_root = experiments_dir.parent
+
+    if os.name == "nt":
+        venv_python = project_root / ".venv" / "Scripts" / "python.exe"
+    else:
+        venv_python = project_root / ".venv" / "bin" / "python"
+
+    current_python = Path(sys.executable).resolve()
+
+    if not venv_python.exists():
+        print(f">>> No se encontró el entorno virtual esperado en: {venv_python}")
+        print(">>> Continuando con el Python actual.")
+        return
+
+    if current_python != venv_python.resolve():
+        print(">>> Relanzando con el entorno virtual del proyecto:")
+        print(f">>> {venv_python}")
+        subprocess.run([str(venv_python), str(script_path), *sys.argv[1:]], check=True)
+        sys.exit(0)
+
+
+relaunch_with_project_venv()
+
+
+import matplotlib
+
+matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -10,11 +45,11 @@ FIGURES_DIR = Path("figures")
 
 
 METHODS = {
-    "heuristic": "runs/summary_eval/gt_heuristic/summary_eval_metrics.json",
-    "tfidf": "runs/summary_eval/gt_tfidf/summary_eval_metrics.json",
-    "textrank": "runs/summary_eval/gt_textrank/summary_eval_metrics.json",
-    "embedding_queries": "runs/summary_eval/gt_embedding_queries/summary_eval_metrics.json",
-    "hybrid_best": "runs/summary_eval/hybrid_sweep/best_alpha.json",
+    "Heurístico": "runs/summary_eval/gt_heuristic/summary_eval_metrics.json",
+    "TF-IDF": "runs/summary_eval/gt_tfidf/summary_eval_metrics.json",
+    "TextRank": "runs/summary_eval/gt_textrank/summary_eval_metrics.json",
+    "Embeddings + consultas": "runs/summary_eval/gt_embedding_queries/summary_eval_metrics.json",
+    "Híbrido": "runs/summary_eval/hybrid_sweep/alpha_0_3/summary_eval_metrics.json",
 }
 
 
@@ -22,116 +57,269 @@ def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def load_reference(path: Path):
-    data = load_json(path)
-    return {item["id"]: item for item in data["interventions"]}
-
-
-def save_figure(df: pd.DataFrame, figure_name: str):
-    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
-
-    plt.figure(figsize=(8, 4.5))
-    bars = plt.bar(df["method"], df["f1"])
-
-    plt.ylim(0, 1)
-    plt.ylabel("F1")
-    plt.title("Comparación de métodos de resumen extractivo")
-    plt.grid(axis="y", alpha=0.3)
-    plt.xticks(rotation=30, ha="right")
-
-    for bar in bars:
-        height = bar.get_height()
-        plt.text(
-            bar.get_x() + bar.get_width() / 2,
-            height,
-            f"{height:.3f}",
-            ha="center",
-            va="bottom",
-            fontsize=9,
-        )
-
-    plt.tight_layout()
-    plt.savefig(FIGURES_DIR / f"{figure_name}.pdf", bbox_inches="tight")
-    plt.savefig(FIGURES_DIR / f"{figure_name}.png", dpi=300, bbox_inches="tight")
-    plt.close()
+def safe_get(data: dict, key: str):
+    return data.get(key, None)
 
 
 def build_method_table():
     rows = []
 
-    for method, path_str in METHODS.items():
+    for method_name, path_str in METHODS.items():
         path = Path(path_str)
+
         if not path.exists():
+            print(f">>> Aviso: no existe {path}, se omite {method_name}")
             continue
 
         data = load_json(path)
 
         rows.append({
-            "method": method,
-            "precision": data["precision"],
-            "recall": data["recall"],
-            "f1": data["f1"],
-            "tp": data["n_tp"],
-            "fp": data["n_fp"],
-            "fn": data["n_fn"],
-            "alpha": data.get("alpha", None),
+            "method": method_name,
+            "precision": safe_get(data, "precision"),
+            "recall": safe_get(data, "recall"),
+            "f1": safe_get(data, "f1"),
+            "bleu": safe_get(data, "bleu"),
+            "meteor": safe_get(data, "meteor"),
+            "rouge1_f1": safe_get(data, "rouge1_f1"),
+            "rouge2_f1": safe_get(data, "rouge2_f1"),
+            "rougeL_f1": safe_get(data, "rougeL_f1"),
+            "tp": safe_get(data, "n_tp"),
+            "fp": safe_get(data, "n_fp"),
+            "fn": safe_get(data, "n_fn"),
+            "n_reference": safe_get(data, "n_reference"),
+            "n_prediction": safe_get(data, "n_prediction"),
+            "alpha": safe_get(data, "alpha"),
         })
 
     return pd.DataFrame(rows)
 
 
-def save_qualitative_report(reference_items, baseline_metrics, hybrid_metrics, out_path: Path):
-    baseline_tp = set(baseline_metrics["tp_ids"])
-    baseline_fp = set(baseline_metrics["fp_ids"])
-    hybrid_tp = set(hybrid_metrics["tp_ids"])
-    hybrid_fp = set(hybrid_metrics["fp_ids"])
+def save_selection_comparison_plot(df: pd.DataFrame, figure_name: str):
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
-    newly_recovered = sorted(hybrid_tp - baseline_tp)
-    lost_correct = sorted(baseline_tp - hybrid_tp)
-    removed_fp = sorted(baseline_fp - hybrid_fp)
-    new_fp = sorted(hybrid_fp - baseline_fp)
+    plot_df = df[["method", "precision", "recall", "f1"]].copy()
+    x = range(len(plot_df))
 
-    lines = []
+    width = 0.25
 
-    lines.append(r"\subsection{Análisis cualitativo del método híbrido}")
-    lines.append("")
-    lines.append(
-        "Se comparó el método híbrido con el baseline heurístico para analizar "
-        "qué intervenciones clínicas fueron recuperadas o descartadas tras incorporar "
-        "el componente semántico basado en embeddings."
+    plt.figure(figsize=(9, 4.8))
+
+    plt.bar(
+        [i - width for i in x],
+        plot_df["precision"],
+        width=width,
+        label="Precisión",
     )
-    lines.append("")
+    plt.bar(
+        x,
+        plot_df["recall"],
+        width=width,
+        label="Recall",
+    )
+    plt.bar(
+        [i + width for i in x],
+        plot_df["f1"],
+        width=width,
+        label="F1",
+    )
 
-    def add_block(title, ids):
-        lines.append(rf"\paragraph{{{title}}}")
-        lines.append("")
-        if not ids:
-            lines.append("No se identificaron intervenciones en esta categoría.")
-            lines.append("")
-            return
+    plt.ylim(0, 1)
+    plt.ylabel("Valor")
+    plt.title("Comparación de métodos de resumen extractivo")
+    plt.xticks(list(x), plot_df["method"], rotation=25, ha="right")
+    plt.grid(axis="y", alpha=0.3)
+    plt.legend()
+    plt.tight_layout()
 
-        lines.append(r"\begin{itemize}")
-        for item_id in ids:
-            text = reference_items[item_id]["text"].replace("_", r"\_")
-            lines.append(rf"  \item \textbf{{ID {item_id}}}: {text}")
-        lines.append(r"\end{itemize}")
-        lines.append("")
+    plt.savefig(FIGURES_DIR / f"{figure_name}.pdf", bbox_inches="tight")
+    plt.savefig(FIGURES_DIR / f"{figure_name}.png", dpi=300, bbox_inches="tight")
+    plt.close()
 
-    add_block("Intervenciones correctas recuperadas por el híbrido", newly_recovered)
-    add_block("Intervenciones correctas perdidas por el híbrido", lost_correct)
-    add_block("Falsos positivos eliminados respecto al heurístico", removed_fp)
-    add_block("Nuevos falsos positivos introducidos por el híbrido", new_fp)
 
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+def save_f1_comparison_plot(df: pd.DataFrame, figure_name: str):
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+
+    plot_df = df.sort_values("f1", ascending=True).copy()
+
+    plt.figure(figsize=(8, 4.8))
+    bars = plt.barh(plot_df["method"], plot_df["f1"])
+
+    plt.xlim(0, 1)
+    plt.xlabel("F1")
+    plt.title("F1 por método de resumen extractivo")
+    plt.grid(axis="x", alpha=0.3)
+
+    for bar in bars:
+        width = bar.get_width()
+        plt.text(
+            width,
+            bar.get_y() + bar.get_height() / 2,
+            f" {width:.3f}",
+            va="center",
+            ha="left",
+            fontsize=9,
+        )
+
+    plt.tight_layout()
+
+    plt.savefig(FIGURES_DIR / f"{figure_name}.pdf", bbox_inches="tight")
+    plt.savefig(FIGURES_DIR / f"{figure_name}.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
+
+def save_text_metrics_plot(df: pd.DataFrame, figure_name: str):
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+
+    plot_df = df[[
+        "method",
+        "bleu",
+        "meteor",
+        "rouge1_f1",
+        "rouge2_f1",
+        "rougeL_f1",
+    ]].copy()
+
+    x = range(len(plot_df))
+    width = 0.15
+
+    plt.figure(figsize=(10, 5))
+
+    metrics = [
+        ("bleu", "BLEU", -2 * width),
+        ("meteor", "METEOR", -width),
+        ("rouge1_f1", "ROUGE-1", 0),
+        ("rouge2_f1", "ROUGE-2", width),
+        ("rougeL_f1", "ROUGE-L", 2 * width),
+    ]
+
+    for key, label, offset in metrics:
+        if key not in plot_df.columns or plot_df[key].isna().all():
+            continue
+
+        plt.bar(
+            [i + offset for i in x],
+            plot_df[key],
+            width=width,
+            label=label,
+        )
+
+    plt.ylim(0, 1)
+    plt.ylabel("Valor")
+    plt.title("Métricas textuales por método de resumen")
+    plt.xticks(list(x), plot_df["method"], rotation=25, ha="right")
+    plt.grid(axis="y", alpha=0.3)
+    plt.legend()
+    plt.tight_layout()
+
+    plt.savefig(FIGURES_DIR / f"{figure_name}.pdf", bbox_inches="tight")
+    plt.savefig(FIGURES_DIR / f"{figure_name}.png", dpi=300, bbox_inches="tight")
+    plt.close()
+
+
+def format_float(value):
+    if value is None:
+        return "--"
+
+    try:
+        if pd.isna(value):
+            return "--"
+    except TypeError:
+        pass
+
+    return f"{float(value):.3f}"
+
+
+def format_int(value):
+    if value is None:
+        return "--"
+
+    try:
+        if pd.isna(value):
+            return "--"
+    except TypeError:
+        pass
+
+    return str(int(value))
+
+
+def write_latex_selection_table(df: pd.DataFrame, out_path: Path):
+    rows = []
+
+    for _, row in df.iterrows():
+        rows.append(
+            f"{row['method']} & "
+            f"{format_float(row['precision'])} & "
+            f"{format_float(row['recall'])} & "
+            f"{format_float(row['f1'])} & "
+            f"{format_int(row['tp'])} & "
+            f"{format_int(row['fp'])} & "
+            f"{format_int(row['fn'])} \\\\"
+        )
+
+    latex = rf"""
+\begin{{table}}[htbp]
+\centering
+\small
+\caption{{Comparación de métodos de resumen extractivo mediante selección de intervenciones.}}
+\label{{tab:summary_methods_selection}}
+\begin{{tabular}}{{lrrrrrr}}
+\hline
+\textbf{{Método}} & \textbf{{Prec.}} & \textbf{{Recall}} & \textbf{{F1}} & \textbf{{TP}} & \textbf{{FP}} & \textbf{{FN}} \\
+\hline
+{chr(10).join(rows)}
+\hline
+\end{{tabular}}
+
+\begin{{flushleft}}
+\footnotesize
+\textit{{Nota:}} precisión, recall y F1 se calcularon comparando los identificadores de las intervenciones seleccionadas automáticamente frente a la referencia manual. En esta comparación inicial se fijó el número de intervenciones seleccionadas al mismo número de intervenciones presentes en la referencia.
+\end{{flushleft}}
+\end{{table}}
+""".strip()
+
+    out_path.write_text(latex, encoding="utf-8")
+
+
+def write_latex_text_metrics_table(df: pd.DataFrame, out_path: Path):
+    rows = []
+
+    for _, row in df.iterrows():
+        rows.append(
+            f"{row['method']} & "
+            f"{format_float(row['bleu'])} & "
+            f"{format_float(row['meteor'])} & "
+            f"{format_float(row['rouge1_f1'])} & "
+            f"{format_float(row['rouge2_f1'])} & "
+            f"{format_float(row['rougeL_f1'])} \\\\"
+        )
+
+    latex = rf"""
+\begin{{table}}[htbp]
+\centering
+\small
+\caption{{Comparación textual de métodos de resumen extractivo.}}
+\label{{tab:summary_methods_textual}}
+\begin{{tabular}}{{lrrrrr}}
+\hline
+\textbf{{Método}} & \textbf{{BLEU}} & \textbf{{METEOR}} & \textbf{{ROUGE-1}} & \textbf{{ROUGE-2}} & \textbf{{ROUGE-L}} \\
+\hline
+{chr(10).join(rows)}
+\hline
+\end{{tabular}}
+
+\begin{{flushleft}}
+\footnotesize
+\textit{{Nota:}} BLEU, METEOR y ROUGE se calcularon sobre el texto concatenado de las intervenciones seleccionadas en la referencia y en la predicción. Las columnas ROUGE muestran el valor F1 correspondiente.
+\end{{flushleft}}
+\end{{table}}
+""".strip()
+
+    out_path.write_text(latex, encoding="utf-8")
 
 
 def main():
     parser = argparse.ArgumentParser(
         description="Compara métodos de resumen extractivo y genera tablas/figuras."
-    )
-    parser.add_argument(
-        "--reference",
-        default="ground_truth/consulta1_patient_summary_reference.json",
     )
     parser.add_argument(
         "--out_dir",
@@ -149,55 +337,42 @@ def main():
 
     df = build_method_table()
 
-    df.to_csv(out_dir / "summary_methods_comparison.csv", index=False, encoding="utf-8")
+    if df.empty:
+        raise RuntimeError(
+            "No se encontró ningún archivo de métricas. Ejecuta primero los métodos de resumen."
+        )
 
-    latex_df = df.rename(columns={
-        "method": "Método",
-        "precision": "Precisión",
-        "recall": "Recall",
-        "f1": "F1",
-        "tp": "TP",
-        "fp": "FP",
-        "fn": "FN",
-        "alpha": "Alpha",
-    })
+    df = df.sort_values(["f1", "precision", "recall"], ascending=False)
 
-    latex_df.to_latex(
-        out_dir / "summary_methods_comparison.tex",
-        index=False,
-        float_format="%.3f",
-        caption="Comparación de métodos de resumen extractivo.",
-        label="tab:summary_methods_comparison",
-        escape=True,
+    csv_path = out_dir / "summary_methods_comparison.csv"
+    json_path = out_dir / "summary_methods_comparison.json"
+    selection_tex_path = out_dir / "summary_methods_selection.tex"
+    textual_tex_path = out_dir / "summary_methods_textual.tex"
+
+    df.to_csv(csv_path, index=False, encoding="utf-8")
+    json_path.write_text(
+        json.dumps(df.to_dict(orient="records"), ensure_ascii=False, indent=2),
+        encoding="utf-8",
     )
 
-    save_figure(df, args.figure_name)
+    write_latex_selection_table(df, selection_tex_path)
+    write_latex_text_metrics_table(df, textual_tex_path)
 
-    reference_items = load_reference(Path(args.reference))
-    baseline_metrics = load_json(Path(METHODS["heuristic"]))
-
-    best_alpha = load_json(Path(METHODS["hybrid_best"]))
-    alpha_tag = str(best_alpha["alpha"]).replace(".", "_")
-    hybrid_metrics = load_json(
-        Path(f"runs/summary_eval/hybrid_sweep/alpha_{alpha_tag}/summary_eval_metrics.json")
-    )
-
-    save_qualitative_report(
-        reference_items=reference_items,
-        baseline_metrics=baseline_metrics,
-        hybrid_metrics=hybrid_metrics,
-        out_path=out_dir / "summary_hybrid_qualitative_analysis.tex",
-    )
+    save_selection_comparison_plot(df, args.figure_name)
+    save_f1_comparison_plot(df, f"{args.figure_name}_f1")
+    save_text_metrics_plot(df, f"{args.figure_name}_text_metrics")
 
     print("\n=== COMPARACIÓN DE MÉTODOS DE RESUMEN ===\n")
     print(df)
     print()
     print("Archivos generados:")
-    print(f"- {out_dir / 'summary_methods_comparison.csv'}")
-    print(f"- {out_dir / 'summary_methods_comparison.tex'}")
-    print(f"- {out_dir / 'summary_hybrid_qualitative_analysis.tex'}")
-    print(f"- {FIGURES_DIR / f'{args.figure_name}.png'}")
+    print(f"- {csv_path}")
+    print(f"- {json_path}")
+    print(f"- {selection_tex_path}")
+    print(f"- {textual_tex_path}")
     print(f"- {FIGURES_DIR / f'{args.figure_name}.pdf'}")
+    print(f"- {FIGURES_DIR / f'{args.figure_name}_f1.pdf'}")
+    print(f"- {FIGURES_DIR / f'{args.figure_name}_text_metrics.pdf'}")
 
 
 if __name__ == "__main__":

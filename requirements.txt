@@ -3,10 +3,12 @@
 torch==2.5.1+cpu
 torchaudio==2.5.1+cpu
 
-whisperx==3.7.6
+whisperx==3.3.4
+ctranslate2==4.4.0
+faster-whisper==1.1.1
+pyannote.audio==3.3.2
 
 vosk==0.3.45
-
 sentence-transformers==5.1.0
 
 networkx==3.6.1

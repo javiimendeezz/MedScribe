@@ -36,3 +36,6 @@ experiments/audio/
 # OS
 .DS_Store
 Thumbs.db
+app.zip
+*.zip
+report/

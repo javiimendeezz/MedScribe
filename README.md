@@ -1,181 +1,182 @@
 # MedScribe
 
-## Sistema inteligente de apoyo a la elaboración de informes clínicos
+**Aplicación web local para la transcripción de consultas oncológicas y el apoyo a la elaboración de informes clínicos estructurados.**
 
-Trabajo Fin de Grado
-
-Universidad de Málaga
-
+Trabajo Fin de Grado · Universidad de Málaga  
 Autor: Javier Méndez Parrilla
 
----
+## Descripción
 
-# Objetivo
+MedScribe es una prueba de concepto que registra una consulta, procesa el audio localmente y facilita la elaboración de un informe clínico editable. Combina una aplicación ASP.NET MVC con un pipeline Python basado en WhisperX.
 
-MedScribe constituye una prueba de concepto de un sistema capaz de asistir al profesional sanitario durante la elaboración de informes clínicos.
+El profesional mantiene el control del proceso: identifica los locutores, revisa la transcripción y el resumen, edita los apartados del informe y confirma la versión final.
 
-La aplicación integra tecnologías web, procesamiento de audio e Inteligencia Artificial para registrar una consulta médica, procesarla automáticamente y facilitar la generación de un informe clínico editable que será finalmente validado por el profesional sanitario.
+## Funcionalidades
 
-La aplicación se desarrolla mediante ASP.NET MVC y emplea un pipeline de procesamiento implementado en Python basado en WhisperX.
+- Registro pseudonimizado de médico y paciente.
+- Grabación de audio desde el navegador.
+- Almacenamiento del audio y de la consulta en SQL Server.
+- Conversión del audio mediante FFmpeg.
+- Transcripción local con WhisperX.
+- Alineación temporal y diarización con `pyannote.audio`.
+- Asignación manual de roles a los locutores.
+- Resumen extractivo de las intervenciones del paciente.
+- Incorporación de información clínica complementaria.
+- Edición estructurada del informe.
+- Dictado opcional de campos individuales.
+- Previsualización, impresión en PDF y confirmación final.
 
----
+## Flujo principal
 
-# Tecnologías utilizadas
-
-- ASP.NET MVC 5
-- Entity Framework 6
-- SQL Server
-- Python 3.12
-- WhisperX
-- Pyannote Audio
-- FFmpeg
-- Bootstrap
-- JavaScript
-
----
-
-# Estado actual
-
-Actualmente el sistema implementa un flujo completo de generación asistida de informes clínicos:
-
-- registro de la consulta;
-- grabación de audio desde el navegador;
-- almacenamiento permanente en SQL Server;
-- transcripción automática;
-- alineación temporal;
-- diarización automática;
-- identificación manual de locutores;
-- incorporación de información clínica complementaria;
-- generación automática de un resumen clínico;
-- edición asistida del informe;
-- dictado por voz de campos individuales;
-- revisión final;
-- validación del informe.
-
----
-
-# Arquitectura
-
-```
-Navegador
-      │
-      ▼
-ASP.NET MVC
-      │
-      ▼
-SQL Server
-      │
-      ▼
-PythonPipelineService
-      │
-      ▼
-FFmpeg
-      │
-      ▼
-WhisperX
-      │
-      ├── Transcripción
-      ├── Alineación
-      └── Diarización
-      │
-      ▼
-Resumen extractivo
-      │
-      ▼
-Edición del informe
-      │
-      ▼
-Versión final
-```
-
----
-
-# Flujo de funcionamiento
-
-```
-Inicio consulta
-      │
-      ▼
-Grabación
-      │
-      ▼
-Pipeline IA
-      │
-      ▼
-Asignación de locutores
-      │
-      ▼
+```text
+Pseudónimos
+    ↓
+Grabación de la consulta
+    ↓
 Información clínica complementaria
-      │
-      ▼
-Resumen automático
-      │
-      ▼
-Edición asistida
-      │
-      ▼
-Vista previa
-      │
-      ▼
-Versión final
+    ↓
+Transcripción, alineación y diarización
+    ↓
+Asignación de locutores
+    ↓
+Resumen extractivo
+    ↓
+Edición del informe
+    ↓
+Previsualización
+    ↓
+Confirmación final
 ```
 
----
+## Arquitectura
 
-# Organización del repositorio
-
+```text
+Navegador
+    ↓
+ASP.NET MVC 5
+    ├── Entity Framework 6
+    ├── SQL Server
+    └── Servicios de integración con Python
+            ↓
+          FFmpeg
+            ↓
+         WhisperX
+            ├── Transcripción
+            ├── Alineación
+            └── Diarización
+            ↓
+      Resumen extractivo
+            ↓
+      Informe estructurado
 ```
-Trabajo Fin de Grado/
-│
-├── app/
+
+Todo el procesamiento principal se ejecuta en el equipo local. La conexión a Internet solo es necesaria durante la instalación y la descarga inicial de los modelos.
+
+## Tecnologías principales
+
+| Componente | Versión utilizada |
+|---|---:|
+| .NET Framework | 4.7.2 |
+| ASP.NET MVC | 5.2.9 |
+| Entity Framework | 6.5.1 |
+| Python | 3.12.6 |
+| WhisperX | 3.3.4 |
+| PyTorch / TorchAudio | 2.5.1+cpu |
+| CTranslate2 | 4.4.0 |
+| pyannote.audio | 3.4.0 |
+| FFmpeg | 8.0 |
+| Base de datos | SQL Server |
+
+La aplicación se desarrolló con Visual Studio Community 2022 y se probó en Google Chrome y Opera.
+
+## Organización del repositorio
+
+```text
+.
+├── app/                         # Aplicación ASP.NET MVC
 │   ├── Controllers/
+│   ├── Data/
 │   ├── Models/
 │   ├── Services/
 │   ├── Views/
-│   ├── PythonScripts/
-│   └── Content/
-│
+│   └── PythonScripts/
 ├── database/
-│   └── schema.sql
-│
-├── experiments/
-│
-├── requirements.txt
-├── requirements-lock.txt
-├── README.md
-├── README_EJECUCION.md
-└── iniciar_medscribe.bat
+│   └── schema.sql               # Creación de TFG_Oncologia
+├── experiments/                 # Evaluación técnica y figuras
+├── requirements.txt             # Dependencias directas
+├── requirements-lock.txt        # Entorno Python reproducible
+├── iniciar_medscribe.bat        # Inicio con IIS Express
+├── README_EJECUCION.md          # Instalación y ejecución
+└── LICENSE
 ```
 
----
+La memoria académica se mantiene en Overleaf y no forma parte de la estructura de ejecución.
 
-# Características implementadas
+## Inicio rápido
 
-## Consulta
+1. Instalar Visual Studio 2022 con soporte para ASP.NET, IIS Express, SQL Server, Python 3.12 y FFmpeg.
+2. Ejecutar `database/schema.sql` en SQL Server.
+3. Crear el entorno e instalar las dependencias:
 
-- Registro automático.
-- Grabación desde navegador.
-- VU-meter en tiempo real.
-- Almacenamiento SQL Server.
+```bash
+python -m venv .venv
+source .venv/Scripts/activate
+pip install -r requirements-lock.txt
+```
 
-## Pipeline
+4. Aceptar las condiciones de los modelos de Pyannote y configurar `HuggingFaceToken` en `app/Web.config`.
+5. Compilar `app/interfaz_tfg.sln` al menos una vez.
+6. Ejecutar `iniciar_medscribe.bat`.
 
-- Conversión mediante FFmpeg.
-- WhisperX.
-- Alineación temporal.
-- Diarización.
+La aplicación se abre en:
 
-## Informe
+```text
+http://localhost:8080/Consulta/Start
+```
 
-- Resumen automático.
-- Edición manual.
-- Dictado mediante WhisperX.
-- Información complementaria.
-- Vista previa.
-- Validación final.
+La instalación completa está documentada en [README_EJECUCION.md](README_EJECUCION.md).
 
----
+## Base de datos
 
-# Estado del proyecto
+La conexión predeterminada utiliza autenticación integrada de Windows:
 
-El proyecto constituye una prueba de concepto completamente funcional que integra tecnologías web e Inteligencia Artificial para asistir en la elaboración de informes clínicos, manteniendo siempre al profesional sanitario como responsable final del documento generado.
+```text
+Server=localhost;
+Database=TFG_Oncologia;
+Trusted_Connection=True;
+MultipleActiveResultSets=True;
+```
+
+> **Advertencia:** `database/schema.sql` elimina las tablas existentes antes de volver a crearlas. Debe realizarse una copia de seguridad si existen datos que se quieran conservar.
+
+## Entorno experimental
+
+La carpeta [`experiments/`](experiments/) contiene la evaluación de:
+
+- nueve configuraciones ASR basadas en WhisperX, Vosk, whisper.cpp, Nemotron y Qwen3-ASR;
+- calidad y posicionamiento del micrófono;
+- diarización y sensibilidad al collar temporal;
+- métodos de resumen extractivo;
+- influencia de los parámetros `alpha` y `top_k`.
+
+Nemotron y Qwen3-ASR utilizan entornos virtuales independientes y no son necesarios para ejecutar la aplicación principal. Los detalles se encuentran en [`experiments/README.md`](experiments/README.md).
+
+## Privacidad y alcance
+
+MedScribe está diseñado para demostrar un procesamiento local, pero sigue siendo un prototipo académico:
+
+- no incorpora autenticación de usuarios;
+- debe utilizar pseudónimos y datos de prueba;
+- no es un producto sanitario;
+- la transcripción y el resumen pueden contener errores;
+- el informe debe revisarse y validarse siempre por un profesional.
+
+No debe utilizarse con información clínica real sin una evaluación previa de seguridad, privacidad, despliegue y cumplimiento normativo.
+
+## Estado
+
+El flujo principal está implementado de extremo a extremo y permite pasar desde la grabación de una consulta hasta la confirmación de un informe clínico editable.
+
+## Licencia
+
+Consulte el archivo [LICENSE](LICENSE).

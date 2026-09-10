@@ -1,152 +1,243 @@
-# Ejecución local de MedScribe
+# Instalación y ejecución local de MedScribe
 
-## Requisitos
+Esta guía prepara la aplicación principal. Nemotron y Qwen3-ASR pertenecen al entorno experimental y no son necesarios para ejecutar MedScribe.
 
-- Windows.
-- .NET Framework 4.7.2.
+## 1. Requisitos
+
+- Windows 10 o posterior, de 64 bits.
+- Visual Studio Community 2022 o edición compatible.
+- Carga de trabajo **Desarrollo de ASP.NET y web**.
+- .NET Framework 4.7.2 y su paquete de destino.
 - IIS Express.
 - SQL Server o SQL Server Express.
 - Python 3.12.
-- FFmpeg instalado y disponible en PATH.
+- FFmpeg disponible en `PATH`.
+- Conexión a Internet durante la descarga inicial de modelos.
+- Google Chrome u Opera.
 
----
+Entorno utilizado durante el desarrollo:
 
-# Preparación de la base de datos
-
-Ejecutar:
-
+```text
+Visual Studio Community 2022 17.8
+Python 3.12.6
+WhisperX 3.3.4
+torch 2.5.1+cpu
+torchaudio 2.5.1+cpu
+CTranslate2 4.4.0
+pyannote.audio 3.4.0
+FFmpeg 8.0
 ```
+
+## 2. Preparar SQL Server
+
+Ejecute:
+
+```text
 database/schema.sql
 ```
 
-sobre una instancia de SQL Server.
+El script crea `TFG_Oncologia` si no existe, elimina las tablas anteriores y vuelve a generar el esquema completo.
 
-El script crea automáticamente la base de datos:
+> **Advertencia:** la ejecución elimina los datos existentes. Realice una copia de seguridad antes de usar el script sobre una instalación que quiera conservar.
 
-```
-TFG_Oncologia
-```
-
----
-
-# Configuración de Hugging Face
-
-La diarización automática requiere un Access Token de Hugging Face.
-
-1. Crear una cuenta gratuita en:
-
-https://huggingface.co
-
-2. Crear un Access Token.
-
-3. Aceptar previamente las licencias de:
-
-- pyannote/speaker-diarization-3.1
-- pyannote/segmentation-3.0
-
-4. Abrir:
-
-```
-app/Web.config
-```
-
-y modificar:
+La conexión predeterminada está en `app/Web.config`:
 
 ```xml
-<add key="HuggingFaceToken" value="YOUR_HUGGINGFACE_TOKEN"/>
+<add name="TFG_Oncologia"
+     connectionString="Server=localhost;Database=TFG_Oncologia;Trusted_Connection=True;MultipleActiveResultSets=True;"
+     providerName="System.Data.SqlClient" />
 ```
 
----
+Se utiliza autenticación integrada de Windows. Para una instancia SQL Express con nombre, adapte `Server`, por ejemplo:
 
-# Preparación del entorno Python
+```text
+Server=localhost\SQLEXPRESS;
+```
 
-Crear un entorno virtual:
+## 3. Crear el entorno Python
+
+Desde la raíz:
 
 ```bash
 python -m venv .venv
 ```
 
-Activarlo:
-
-Windows
+Activación en Git Bash:
 
 ```bash
+source .venv/Scripts/activate
+```
+
+Activación en CMD:
+
+```bat
 .venv\Scripts\activate
 ```
 
----
-
-## Instalación recomendada
-
-Instalar exactamente el mismo entorno utilizado durante el desarrollo:
+Instalación recomendada:
 
 ```bash
+python -m pip install --upgrade pip
 pip install -r requirements-lock.txt
 ```
 
----
-
-## Instalación simplificada
-
-Alternativamente puede utilizarse:
+Instalación simplificada:
 
 ```bash
 pip install -r requirements.txt
 ```
 
----
+Comprobación:
 
-# Ejecución
-
-Desde la raíz del proyecto ejecutar:
-
+```bash
+python -c "from importlib.metadata import version; import torch; print('WhisperX:', version('whisperx')); print('Torch:', torch.__version__); print('Pyannote:', version('pyannote.audio'))"
 ```
+
+La carpeta `.venv` debe permanecer en la raíz. Los servicios C# localizan Python mediante:
+
+```text
+.venv\Scripts\python.exe
+```
+
+## 4. Instalar FFmpeg
+
+Instale FFmpeg y añada su carpeta `bin` a `PATH`.
+
+Compruebe la instalación:
+
+```bash
+ffmpeg -version
+```
+
+## 5. Configurar Hugging Face
+
+1. Cree una cuenta en Hugging Face.
+2. Genere un token de lectura.
+3. Acepte las condiciones de:
+   - `pyannote/speaker-diarization-3.1`
+   - `pyannote/segmentation-3.0`
+4. Abra `app/Web.config`.
+5. Configure:
+
+```xml
+<add key="HuggingFaceToken"
+     value="AQUI_TU_TOKEN_DE_HUGGINGFACE" />
+```
+
+No publique ni suba el token real al repositorio.
+
+## 6. Restaurar y compilar
+
+Abra:
+
+```text
+app/interfaz_tfg.sln
+```
+
+En Visual Studio:
+
+1. restaure los paquetes NuGet;
+2. seleccione una configuración de compilación;
+3. compile la solución.
+
+## 7. Iniciar MedScribe
+
+Desde la raíz:
+
+```bat
 iniciar_medscribe.bat
 ```
 
-La aplicación quedará disponible en:
+El script comprueba IIS Express y `app/Web.config`, sirve la carpeta `app`, utiliza el puerto 8080 y abre el navegador.
 
-```
+URL:
+
+```text
 http://localhost:8080/Consulta/Start
 ```
 
----
+Para detener la aplicación, cierre la ventana de IIS Express.
 
-# Flujo de uso
+## 8. Primera ejecución
 
-1. Introducir pseudónimo de médico y paciente.
-2. Grabar la consulta.
-3. Añadir información clínica complementaria.
-4. Asignar los locutores.
-5. Esperar la generación del resumen.
-6. Revisar y completar el informe.
-7. Dictar campos individuales si se desea.
-8. Revisar la vista previa.
-9. Confirmar la versión final.
+La primera consulta puede tardar más porque WhisperX y Pyannote descargan sus modelos.
 
----
+Los archivos temporales se generan en:
 
-# Notas
-
-Los archivos temporales generados por el pipeline se almacenan automáticamente en:
-
-```
+```text
 %TEMP%\TFG_Oncologia\consultas
 ```
 
-El audio original se conserva en la base de datos SQL Server.
+El audio original se almacena en SQL Server junto con la consulta.
 
-El pipeline ejecuta automáticamente:
+## 9. Flujo de uso
 
-- conversión mediante FFmpeg;
-- transcripción WhisperX;
-- alineación temporal;
-- diarización;
-- resumen automático;
-- transcripción de dictados.
+1. Introducir el pseudónimo del médico y del paciente.
+2. Pulsar **Iniciar consulta**.
+3. Grabar la conversación.
+4. Pulsar **Finalizar consulta**.
+5. Pulsar **Subir y continuar**.
+6. Añadir información clínica complementaria.
+7. Esperar al procesamiento.
+8. Asignar los roles de los locutores.
+9. Pulsar **Confirmar locutores y generar resumen**.
+10. Revisar el resumen y editar el informe.
+11. Utilizar el dictado opcional.
+12. Pulsar **Previsualizar informe final**.
+13. Volver a editar, imprimir en PDF o confirmar la versión final.
 
-Si la aplicación no se abre automáticamente, acceder manualmente a:
+## 10. Comprobación rápida
 
+La instalación es correcta cuando:
+
+- `ffmpeg -version` funciona;
+- el entorno permite importar WhisperX y PyTorch;
+- SQL Server contiene `TFG_Oncologia`;
+- IIS Express se inicia;
+- `/Consulta/Start` se abre;
+- una grabación puede subirse y procesarse.
+
+## 11. Problemas frecuentes
+
+### IIS Express no encontrado
+
+Compruebe:
+
+```text
+C:\Program Files\IIS Express\iisexpress.exe
 ```
-http://localhost:8080/Consulta/Start
-```
+
+Instale IIS Express o la carga de trabajo web de Visual Studio.
+
+### Error de base de datos
+
+Revise:
+
+- que SQL Server esté iniciado;
+- que `TFG_Oncologia` exista;
+- que la instancia coincida con `app/Web.config`;
+- que el usuario de Windows tenga permisos.
+
+### `ffmpeg` no se reconoce
+
+Añada la carpeta `bin` de FFmpeg a `PATH` y abra una terminal nueva.
+
+### Error de diarización
+
+Revise el token y la aceptación de las condiciones de ambos modelos de Pyannote.
+
+### No se encuentra Python
+
+Cree `.venv` exactamente en la raíz e instale `requirements-lock.txt`.
+
+### Procesamiento lento
+
+La configuración estable se ejecuta sobre CPU. El tiempo puede ser similar o superior a la duración del audio.
+
+### Aviso sobre `pkg_resources`
+
+CTranslate2 puede mostrar una advertencia de obsolescencia de `pkg_resources`. En el entorno reproducible utilizado no impide la ejecución.
+
+## 12. Seguridad
+
+La aplicación no incorpora autenticación. Utilice pseudónimos y datos de prueba. MedScribe es un prototipo académico y no debe desplegarse en un entorno clínico real sin medidas adicionales de seguridad, privacidad, auditoría y control de acceso.

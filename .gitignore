@@ -1,5 +1,6 @@
 # Python
 .venv/
+.venv_*/
 __pycache__/
 *.pyc
 
@@ -39,3 +40,4 @@ Thumbs.db
 app.zip
 *.zip
 report/
+.venv_qwen/

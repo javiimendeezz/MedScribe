@@ -96,6 +96,18 @@ MODELS = [
         "txt": Path("runs/whispercpp_small/consulta1_16k_mono.txt"),
         "meta": Path("runs/whispercpp_small/consulta1_16k_mono.meta.json"),
     },
+    {
+        "engine": "Nemotron",
+        "model": "3.5-asr-streaming-0.6b",
+        "json": Path("runs/nemotron_0.6b/consulta1_16k_mono.json"),
+        "time_field": "total_seconds",
+    },
+    {
+        "engine": "Qwen3-ASR",
+        "model": "0.6b",
+        "json": Path("runs/qwen3_0.6b/consulta1_16k_mono.json"),
+        "time_field": "total_seconds",
+    },
 ]
 
 
@@ -107,6 +119,8 @@ PRETTY_NAMES = {
     ("whisper.cpp", "small-q5_1"): "whisper.cpp Small",
     ("whisper.cpp", "base-q5_1"): "whisper.cpp Base",
     ("whisper.cpp", "tiny-q5_1"): "whisper.cpp Tiny",
+    ("Nemotron", "3.5-asr-streaming-0.6b"): "Nemotron 3.5 ASR 0.6B",
+    ("Qwen3-ASR", "0.6b"): "Qwen3-ASR 0.6B",
 }
 
 
@@ -192,44 +206,145 @@ def load_ground_truth(path: Path) -> str:
     return " ".join(texts)
 
 
-def load_prediction(path: Path) -> str:
-    if not path.exists():
+def load_prediction(item: dict) -> str:
+    """Carga una transcripción desde TXT o desde los JSON de los modelos nuevos."""
+
+    txt_path = item.get("txt")
+
+    if txt_path is not None:
+        if not txt_path.exists():
+            return ""
+
+        return txt_path.read_text(
+            encoding="utf-8",
+            errors="ignore",
+        )
+
+    json_path = item.get("json")
+
+    if json_path is None or not json_path.exists():
         return ""
 
-    return path.read_text(encoding="utf-8", errors="ignore")
+    try:
+        data = json.loads(json_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"AVISO: no se pudo leer la transcripción en {json_path}: {exc}")
+        return ""
+
+    # Qwen3-ASR: {"output": {"text": "..."}}
+    output = data.get("output")
+    if isinstance(output, dict):
+        text = output.get("text")
+        if isinstance(text, str):
+            return text
+
+    # Nemotron y formatos sencillos: {"text": "..."}
+    text = data.get("text")
+    if isinstance(text, str):
+        return text
+
+    # Compatibilidad adicional.
+    transcription = data.get("transcription")
+    if isinstance(transcription, str):
+        return transcription
+
+    # Compatibilidad con JSON que almacenen segmentos.
+    segments = data.get("segments")
+    if isinstance(segments, list):
+        segment_texts = []
+        for segment in segments:
+            if isinstance(segment, dict):
+                segment_text = segment.get("text")
+                if isinstance(segment_text, str) and segment_text.strip():
+                    segment_texts.append(segment_text.strip())
+        if segment_texts:
+            return " ".join(segment_texts)
+
+    return ""
 
 
-def load_execution_time(meta_path: Path):
-    if not meta_path.exists():
+def load_execution_time(item: dict):
+    """Obtiene el tiempo comparable de inferencia desde metadatos o JSON."""
+
+    meta_path = item.get("meta")
+
+    if meta_path is not None:
+        if not meta_path.exists():
+            return None
+
+        try:
+            data = json.loads(meta_path.read_text(encoding="utf-8"))
+
+            possible_keys = [
+                "execution_time_seconds",
+                "execution_seconds",
+                "elapsed_seconds",
+                "runtime_seconds",
+                "time_seconds",
+            ]
+
+            for key in possible_keys:
+                value = data.get(key)
+                if value is not None:
+                    return float(value)
+
+            meta = data.get("meta", {})
+            if isinstance(meta, dict):
+                for key in possible_keys:
+                    value = meta.get(key)
+                    if value is not None:
+                        return float(value)
+
+        except Exception as exc:
+            print(
+                f"AVISO: no se pudo leer el tiempo de ejecución "
+                f"en {meta_path}: {exc}"
+            )
+
+        return None
+
+    json_path = item.get("json")
+
+    if json_path is None or not json_path.exists():
         return None
 
     try:
-        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        data = json.loads(json_path.read_text(encoding="utf-8"))
+        timing = data.get("timing", {})
+
+        if not isinstance(timing, dict):
+            return None
+
+        requested_field = item.get("time_field", "inference_seconds")
 
         possible_keys = [
+            requested_field,
+            "inference_seconds",
+            "transcription_seconds",
+            "whisperx_seconds",
             "execution_time_seconds",
             "execution_seconds",
             "elapsed_seconds",
             "runtime_seconds",
-            "time_seconds",
+            "total_seconds",
         ]
 
+        # Evita consultar dos veces la misma clave.
+        seen = set()
         for key in possible_keys:
-            if key in data:
-                return data[key]
+            if key in seen:
+                continue
+            seen.add(key)
 
-        meta = data.get("meta", {})
-        if isinstance(meta, dict):
-            for key in possible_keys:
-                if key in meta:
-                    return meta[key]
+            value = timing.get(key)
+            if value is not None:
+                return float(value)
 
         return None
 
     except Exception as exc:
-        print(f"AVISO: no se pudo leer el tiempo de ejecución en {meta_path}: {exc}")
+        print(f"AVISO: no se pudo leer el tiempo en {json_path}: {exc}")
         return None
-
 
 def get_ngrams(words, n: int):
     return [
@@ -459,22 +574,55 @@ def plot_rtf(df: pd.DataFrame) -> None:
 
 def plot_rtf_vs_wer(df: pd.DataFrame) -> None:
     plot_df = df.dropna(subset=["RTF"]).copy()
+    plot_df = plot_df[plot_df["RTF"] > 0]
     plot_df["Modelo_plot"] = plot_df["Modelo_mostrar"]
 
-    plt.figure(figsize=(9, 6))
-    plt.scatter(plot_df["RTF"], plot_df["WER"])
+    plt.figure(figsize=(10, 6))
+    plt.scatter(
+        plot_df["RTF"],
+        plot_df["WER"],
+        s=55,
+    )
+
+    label_offsets = {
+        "WhisperX Medium": (5, -14),
+        "WhisperX Small": (5, 8),
+        "WhisperX Base": (5, -14),
+        "Vosk Small-ES": (5, 8),
+        "whisper.cpp Tiny": (5, -3),
+        "whisper.cpp Base": (5, 8),
+        "whisper.cpp Small": (5, -14),
+        "Nemotron 3.5 ASR 0.6B": (5, -14),
+        "Qwen3-ASR 0.6B": (-105, 8),
+    }
 
     for _, row in plot_df.iterrows():
+        offset = label_offsets.get(
+            row["Modelo_plot"],
+            (5, 5),
+        )
+
         plt.annotate(
             row["Modelo_plot"],
             (row["RTF"], row["WER"]),
+            xytext=offset,
+            textcoords="offset points",
             fontsize=8,
         )
 
-    plt.axvline(1.0, linestyle="--", linewidth=1)
-    plt.xlabel("RTF")
+    plt.axvline(
+        1.0,
+        linestyle="--",
+        linewidth=1,
+        label="Tiempo real (RTF = 1)",
+    )
+
+    plt.xscale("log")
+
+    plt.xlabel("Factor de tiempo real, RTF (escala logarítmica)")
     plt.ylabel("WER")
-    plt.title("Compromiso entre RTF y WER")
+    plt.title("Compromiso entre velocidad de procesamiento y WER")
+    plt.legend()
     plt.tight_layout()
 
     save_figure("asr_rtf_vs_wer")
@@ -495,12 +643,13 @@ def main() -> None:
     rows = []
 
     for item in MODELS:
-        pred_raw = load_prediction(item["txt"])
+        pred_raw = load_prediction(item)
 
         if not pred_raw:
+            source_path = item.get("txt") or item.get("json")
             print(
                 f"AVISO: no se encontró transcripción para "
-                f"{item['engine']} {item['model']}: {item['txt']}"
+                f"{item['engine']} {item['model']}: {source_path}"
             )
             continue
 
@@ -511,7 +660,7 @@ def main() -> None:
 
         pred_words = len(pred_norm.split())
 
-        exec_time = load_execution_time(item["meta"])
+        exec_time = load_execution_time(item)
         rtf = (
             exec_time / AUDIO_DURATION_SECONDS
             if exec_time is not None

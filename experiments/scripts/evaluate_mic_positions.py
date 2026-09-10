@@ -288,21 +288,17 @@ def save_report_outputs(df: pd.DataFrame, out_dir: Path, name: str) -> None:
 def add_bar_labels(ax, bars, fmt="{:.2f}") -> None:
     for bar in bars:
         height = bar.get_height()
-
-        if height >= 0:
-            va = "bottom"
-            y = height
-        else:
-            va = "top"
-            y = height
+        y = height * 0.5
 
         ax.text(
             bar.get_x() + bar.get_width() / 2,
             y,
             fmt.format(height),
             ha="center",
-            va=va,
-            fontsize=9,
+            va="center",
+            fontsize=11,
+            fontweight="bold",
+            color="white",
         )
 
 
